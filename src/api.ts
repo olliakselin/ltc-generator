@@ -17,6 +17,9 @@ export interface Timecode {
 }
 
 export interface Config {
+  projectName: string;
+  trackName: string;
+  trackNumber: number | null;
   rate: Rate;
   dropFrame: boolean;
   start: Timecode;

@@ -12,6 +12,9 @@ use crate::wav::{self, Levels};
 #[derive(Clone, Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Config {
+    pub project_name: String,
+    pub track_name: String,
+    pub track_number: Option<u32>,
     pub rate: Rate,
     pub drop_frame: bool,
     pub start: Timecode,
@@ -34,6 +37,20 @@ pub struct Derived {
     pub preview_bits: Vec<u8>,
 }
 
+const MAX_NAME_CHARS: usize = 100;
+const FORBIDDEN_NAME_CHARS: &str = "/\\:*?\"<>|";
+
+/// Names become part of the filename, so they must be valid on macOS and Windows.
+fn validate_name(label: &str, name: &str) -> Result<(), String> {
+    if name.chars().count() > MAX_NAME_CHARS {
+        return Err(format!("{label} must be at most {MAX_NAME_CHARS} characters"));
+    }
+    if let Some(c) = name.chars().find(|c| c.is_control() || FORBIDDEN_NAME_CHARS.contains(*c)) {
+        return Err(format!("{label} cannot contain {c:?}"));
+    }
+    Ok(())
+}
+
 /// A validated job.
 struct Job<'a> {
     config: &'a Config,
@@ -47,6 +64,11 @@ struct Job<'a> {
 
 impl<'a> Job<'a> {
     fn new(config: &'a Config) -> Result<Self, String> {
+        validate_name("Project name", &config.project_name)?;
+        validate_name("Track name", &config.track_name)?;
+        if config.track_number.is_some_and(|n| n > 999) {
+            return Err("Track number must be 0–999".into());
+        }
         let counting = Counting::new(config.rate, config.drop_frame)?;
         counting.validate(config.start)?;
         if !(1..=1440).contains(&config.duration_minutes) {
@@ -116,8 +138,14 @@ impl<'a> Job<'a> {
         } else {
             String::new()
         };
+        let track_number = c.track_number.map(|n| format!("{n:02}")).unwrap_or_default();
+        let prefix: String = [c.project_name.trim(), &track_number, c.track_name.trim()]
+            .iter()
+            .filter(|part| !part.is_empty())
+            .map(|part| format!("{part}_"))
+            .collect();
         format!(
-            "LTC_{:02}{:02}{:02}{:02}_{}mins_{}{}_FPS_{}x{}{}.wav",
+            "{prefix}LTC_{:02}{:02}{:02}{:02}_{}mins_{}{}_FPS_{}x{}{}.wav",
             c.start.hh, c.start.mm, c.start.ss, c.start.ff, c.duration_minutes, rate, drop, c.sample_rate, c.bit_depth, preroll
         )
     }
@@ -166,6 +194,9 @@ mod tests {
 
     fn config() -> Config {
         Config {
+            project_name: String::new(),
+            track_name: String::new(),
+            track_number: None,
             rate: Rate::F30,
             drop_frame: false,
             start: Timecode { hh: 1, mm: 0, ss: 0, ff: 0 },
@@ -287,6 +318,31 @@ mod tests {
     }
 
     #[test]
+    fn filename_prefix() {
+        let name = |project: &str, number: Option<u32>, track: &str| {
+            let c = Config {
+                project_name: project.into(),
+                track_number: number,
+                track_name: track.into(),
+                duration_minutes: 5,
+                ..config()
+            };
+            describe(&c).map(|d| d.filename)
+        };
+        let base = "LTC_01000000_5mins_30_NDF_FPS_48000x16.wav";
+        assert_eq!(name("", None, "").unwrap(), base);
+        assert_eq!(name("Jysk Awards", Some(3), "Opening").unwrap(), format!("Jysk Awards_03_Opening_{base}"));
+        assert_eq!(name("Show", None, "").unwrap(), format!("Show_{base}"));
+        assert_eq!(name("", Some(12), "").unwrap(), format!("12_{base}"));
+        assert_eq!(name("", Some(0), "Walk-in").unwrap(), format!("00_Walk-in_{base}"));
+        assert_eq!(name("  Show ", Some(123), " ").unwrap(), format!("Show_123_{base}"));
+        assert!(name("A/B", None, "").unwrap_err().contains("Project name"));
+        assert!(name("", None, "What?").unwrap_err().contains("Track name"));
+        assert!(name("", Some(1000), "").is_err());
+        assert!(name(&"x".repeat(101), None, "").is_err());
+    }
+
+    #[test]
     fn preroll() {
         let c = Config { preroll_seconds: 2, ..config() };
         let d = describe(&c).unwrap();
@@ -340,6 +396,9 @@ mod tests {
 fn acceptance_files() {
     let dir = std::path::PathBuf::from(std::env::var("LTC_OUT").expect("set LTC_OUT to an output directory"));
     let base = Config {
+        project_name: String::new(),
+        track_name: String::new(),
+        track_number: None,
         rate: Rate::F25,
         drop_frame: false,
         start: Timecode { hh: 1, mm: 0, ss: 0, ff: 0 },

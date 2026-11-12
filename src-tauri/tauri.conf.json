@@ -14,9 +14,9 @@
       {
         "title": "LTC Generator",
         "width": 500,
-        "height": 600,
+        "height": 700,
         "minWidth": 460,
-        "minHeight": 560
+        "minHeight": 660
       }
     ],
     "security": {

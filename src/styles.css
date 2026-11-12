@@ -98,6 +98,15 @@ input[type="text"] {
   text-align: right;
 }
 
+.form > input {
+  justify-self: start;
+}
+
+.form > input.name {
+  justify-self: stretch;
+  text-align: left;
+}
+
 .timecode {
   gap: 3px;
 }

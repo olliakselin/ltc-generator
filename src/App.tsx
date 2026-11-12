@@ -67,6 +67,37 @@ export default function App() {
   return (
     <main>
       <fieldset className="form" disabled={busy}>
+        <label htmlFor="project-name">Project name:</label>
+        <input
+          id="project-name"
+          className="name"
+          type="text"
+          value={config.projectName}
+          onChange={(e) => update({ projectName: e.target.value })}
+        />
+
+        <label htmlFor="track-name">Track name:</label>
+        <input
+          id="track-name"
+          className="name"
+          type="text"
+          value={config.trackName}
+          onChange={(e) => update({ trackName: e.target.value })}
+        />
+
+        <label htmlFor="track-number">Track number:</label>
+        <input
+          id="track-number"
+          type="text"
+          inputMode="numeric"
+          size={3}
+          value={config.trackNumber ?? ""}
+          onChange={(e) => {
+            const digits = e.target.value.replace(/\D/g, "").slice(-3);
+            update({ trackNumber: digits === "" ? null : Number(digits) });
+          }}
+        />
+
         <label>Start timecode:</label>
         <TimecodeInput
           value={config.start}
