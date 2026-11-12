@@ -1,6 +1,6 @@
 //! Pure presentation logic: turning edits into `Config` changes and `Config`/`Derived` into display values.
 
-use std::path::Path;
+use std::path::PathBuf;
 
 use crate::job::{Config, Derived};
 use crate::read::Reading;
@@ -195,10 +195,6 @@ pub fn derived_lines(derived: &Derived, sample_rate: u32) -> Vec<String> {
     ])
 }
 
-pub fn file_line(path: &Path) -> String {
-    rows(&[("File:", path.display().to_string())]).remove(0)
-}
-
 /// What was read from a file, with the labels `derived_lines` uses for the same values.
 pub fn reading_lines(reading: &Reading) -> Vec<String> {
     let counting = match (reading.rate.allows_drop_frame(), reading.drop_frame) {
@@ -214,6 +210,23 @@ pub fn reading_lines(reading: &Reading) -> Vec<String> {
         ("Format:", format!("{} Hz · {}-bit", reading.sample_rate, reading.bit_depth)),
         ("Level:", format!("{:.1} dBFS", reading.level_db).replace('-', "−")),
     ])
+}
+
+/// A file given to the reader and, once it has been read, what was found.
+pub type ReadEntry = (PathBuf, Option<Result<Reading, String>>);
+
+/// The Read log: one block per file, in the order the files were given.
+pub fn read_log(entries: &[ReadEntry]) -> String {
+    let block = |(path, result): &ReadEntry| {
+        let mut lines = rows(&[("File:", path.display().to_string())]);
+        match result {
+            None => lines.push("Reading…".into()),
+            Some(Ok(reading)) => lines.extend(reading_lines(reading)),
+            Some(Err(error)) => lines.push(error.clone()),
+        }
+        lines.join("\n")
+    };
+    entries.iter().map(block).collect::<Vec<_>>().join("\n\n")
 }
 
 /// Biphase-mark: toggle at the start of every bit cell, and again mid-cell for a 1. First half-cell low.
@@ -366,7 +379,29 @@ mod tests {
         let line = |rate, drop_frame| reading_lines(&Reading { rate, drop_frame, ..reading.clone() }).remove(0);
         assert_eq!(line(Rate::F30, false), "Frame rate:     30 fps NDF");
         assert_eq!(line(Rate::F25, false), "Frame rate:     25 fps");
-        assert_eq!(file_line(Path::new("/a/b.wav")), "File:           /a/b.wav");
+
+        let entries = [
+            (PathBuf::from("/a/good.wav"), Some(Ok(Reading { rate: Rate::F25, drop_frame: false, ..reading }))),
+            (PathBuf::from("/a/bad.wav"), Some(Err("Not a WAV file".into()))),
+            (PathBuf::from("/a/slow.wav"), None),
+        ];
+        assert_eq!(
+            read_log(&entries),
+            "File:           /a/good.wav\n\
+             Frame rate:     25 fps\n\
+             File starts at: 01:00:58;00\n\
+             Ends at:        01:02:00;03\n\
+             Length:         1 min 2 s · 1,860 frames\n\
+             Format:         48000 Hz · 16-bit\n\
+             Level:          −6.0 dBFS\n\
+             \n\
+             File:           /a/bad.wav\n\
+             Not a WAV file\n\
+             \n\
+             File:           /a/slow.wav\n\
+             Reading…"
+        );
+        assert_eq!(read_log(&[]), "");
     }
 
     #[test]

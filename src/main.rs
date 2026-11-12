@@ -13,7 +13,10 @@ mod wav;
 use std::cell::RefCell;
 use std::path::PathBuf;
 use std::rc::Rc;
+use std::sync::{Arc, Mutex};
 
+use slint::winit_030::winit::event::WindowEvent;
+use slint::winit_030::{EventResult, WinitWindowAccessor};
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
 use job::Config;
@@ -88,7 +91,46 @@ fn change(ui: &AppWindow, state: &RefCell<State>, apply: impl FnOnce(&mut Config
     render(ui, &s);
 }
 
+/// The files of the last Open… or drop. Only the UI thread touches it; the mutex lets reader threads hand it back.
+#[derive(Default)]
+struct Reads {
+    /// Goes up with every Open… or drop, so that results for files no longer listed are discarded.
+    batch: u64,
+    entries: Vec<view::ReadEntry>,
+}
+
+/// Empties the Read log for the files of a new Open… or drop.
+fn start_batch(reads: &Mutex<Reads>) {
+    let mut r = reads.lock().unwrap();
+    r.batch += 1;
+    r.entries.clear();
+}
+
+/// Lists `path` in the Read log and reads it on its own thread.
+fn start_read(ui: &AppWindow, reads: &Arc<Mutex<Reads>>, path: PathBuf) {
+    let (batch, index) = {
+        let mut r = reads.lock().unwrap();
+        r.entries.push((path.clone(), None));
+        ui.set_read_log(view::read_log(&r.entries).into());
+        (r.batch, r.entries.len() - 1)
+    };
+    let (weak, reads) = (ui.as_weak(), reads.clone());
+    std::thread::spawn(move || {
+        let result = read::read_file(&path);
+        weak.upgrade_in_event_loop(move |ui| {
+            let mut r = reads.lock().unwrap();
+            if r.batch == batch {
+                r.entries[index].1 = Some(result);
+                ui.set_read_log(view::read_log(&r.entries).into());
+            }
+        })
+        .expect("event loop is running");
+    });
+}
+
 fn main() {
+    // Dropped files arrive through the winit backend's event hook.
+    slint::BackendSelector::new().backend_name("winit".into()).select().expect("winit backend is available");
     let ui = AppWindow::new().expect("window can be created");
     let platform = ui.global::<Platform>();
     if cfg!(target_os = "macos") {
@@ -180,28 +222,38 @@ fn main() {
         });
     }
 
+    let reads = Arc::new(Mutex::new(Reads::default()));
     {
-        let weak = ui.as_weak();
+        let (weak, reads) = (ui.as_weak(), reads.clone());
         ui.on_open(move || {
-            let ui = weak.unwrap();
-            let Some(path) = rfd::FileDialog::new().add_filter("WAV", &["wav"]).pick_file() else {
+            let Some(paths) = rfd::FileDialog::new().add_filter("WAV", &["wav"]).pick_files() else {
                 return;
             };
-            let mut log = vec![view::file_line(&path)];
-            ui.set_read_log(log[0].as_str().into());
-            ui.set_reading(true);
-            let weak = ui.as_weak();
-            std::thread::spawn(move || {
-                match read::read_file(&path) {
-                    Ok(reading) => log.extend(view::reading_lines(&reading)),
-                    Err(error) => log.push(error),
+            start_batch(&reads);
+            for path in paths {
+                start_read(&weak.unwrap(), &reads, path);
+            }
+        });
+    }
+    {
+        // winit reports each file on its own: `HoveredFile` when the drag enters the window, `DroppedFile` on the drop.
+        // The files dropped since the last hover are one batch.
+        let weak = ui.as_weak();
+        let mut new_drop = true;
+        ui.window().on_winit_window_event(move |_, event| {
+            match event {
+                WindowEvent::HoveredFile(_) => new_drop = true,
+                WindowEvent::DroppedFile(path) => {
+                    let ui = weak.unwrap();
+                    if std::mem::take(&mut new_drop) {
+                        start_batch(&reads);
+                    }
+                    ui.set_tab_index(1);
+                    start_read(&ui, &reads, path.clone());
                 }
-                weak.upgrade_in_event_loop(move |ui| {
-                    ui.set_read_log(log.join("\n").into());
-                    ui.set_reading(false);
-                })
-                .expect("event loop is running");
-            });
+                _ => {}
+            }
+            EventResult::Propagate
         });
     }
 

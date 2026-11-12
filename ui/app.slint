@@ -69,10 +69,11 @@ export component AppWindow inherits Window {
     // Called by Rust from the writer thread's completion; handled in Rust on the UI thread.
     callback write-finished(message: string);
 
-    // Read tab. Rust sets both from the reader thread's completion.
-    in property <string> read-log: "Open a WAV file to read the timecode in its audio.";
-    in property <bool> reading;
+    // Read tab. Rust rewrites the log as files are added and read.
+    in property <string> read-log: "Open WAV files, or drop them on the window, to read the timecode in their audio.";
     callback open();
+    // Rust switches to the Read tab when files are dropped.
+    in-out property <int> tab-index;
 
     MenuBar {
         Menu {
@@ -127,6 +128,8 @@ export component AppWindow inherits Window {
 
     VerticalLayout {
         TabWidget {
+            current-index <=> root.tab-index;
+
             Tab {
                 title: "Generate";
             VerticalLayout {
@@ -490,8 +493,7 @@ export component AppWindow inherits Window {
                         Rectangle { }
 
                         Button {
-                            text: root.reading ? "Reading…" : "Open…";
-                            enabled: !root.reading;
+                            text: "Open…";
                             clicked => {
                                 root.open();
                             }

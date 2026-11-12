@@ -1,7 +1,7 @@
 # LTC Generator
 
 Desktop generator for SMPTE 12M linear timecode (LTC) WAV files, with pre-roll.
-The Read tab opens an LTC WAV file and reports the frame rate, first and last timecode and length found in its audio.
+The Read tab reports the frame rate, first and last timecode and length found in the audio of LTC WAV files. Choose them with Open…, or drop one or several on the window.
 Rust, with a native [Slint](https://slint.dev) UI (no webview).
 
 ## Install on macOS (Apple Silicon)
@@ -97,7 +97,7 @@ src/
   read.rs       Reading: frame rate, timecode run and level of a file
   view.rs       edits -> Config, display strings, log lines, waveform path (pure, tested)
   settings.rs   settings.json in the OS config directory
-  main.rs       window setup and callback wiring; writes and reads files on background threads
+  main.rs       window setup and callback wiring, dropped files; writes and reads files on background threads
 ui/
   app.slint       window, Generate and Read tabs, About dialog
   int-field.slint integer field (arrow keys step)
