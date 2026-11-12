@@ -1,6 +1,9 @@
 //! Pure presentation logic: turning edits into `Config` changes and `Config`/`Derived` into display values.
 
+use std::path::Path;
+
 use crate::job::{Config, Derived};
+use crate::read::Reading;
 use crate::timecode::Rate;
 use crate::Field;
 
@@ -168,23 +171,49 @@ fn group_thousands(n: u32) -> String {
     out
 }
 
-/// The derived values as aligned "label: value" lines for the log.
-pub fn derived_lines(derived: &Derived, sample_rate: u32) -> Vec<String> {
-    let length = format!(
+/// Aligned "label: value" lines for the log.
+fn rows(rows: &[(&str, String)]) -> Vec<String> {
+    rows.iter().map(|(label, value)| format!("{label:<16}{value}")).collect()
+}
+
+/// Wall-clock duration and frame count.
+fn length_text(total_samples: u64, sample_rate: u32, total_frames: u32) -> String {
+    format!(
         "{} · {} frames",
-        format_duration(derived.total_samples as f64 / f64::from(sample_rate)),
-        group_thousands(derived.total_frames)
-    );
-    [
+        format_duration(total_samples as f64 / f64::from(sample_rate)),
+        group_thousands(total_frames)
+    )
+}
+
+pub fn derived_lines(derived: &Derived, sample_rate: u32) -> Vec<String> {
+    rows(&[
         ("File:", derived.filename.clone()),
         ("File starts at:", derived.first_tc.clone()),
         ("Ends at:", derived.last_tc.clone()),
-        ("Length:", length),
+        ("Length:", length_text(derived.total_samples, sample_rate, derived.total_frames)),
         ("Size:", format_bytes(derived.file_bytes)),
-    ]
-    .into_iter()
-    .map(|(label, value)| format!("{label:<16}{value}"))
-    .collect()
+    ])
+}
+
+pub fn file_line(path: &Path) -> String {
+    rows(&[("File:", path.display().to_string())]).remove(0)
+}
+
+/// What was read from a file, with the labels `derived_lines` uses for the same values.
+pub fn reading_lines(reading: &Reading) -> Vec<String> {
+    let counting = match (reading.rate.allows_drop_frame(), reading.drop_frame) {
+        (false, _) => "",
+        (true, false) => " NDF",
+        (true, true) => " DF",
+    };
+    rows(&[
+        ("Frame rate:", format!("{}{counting}", RATE_LABELS[index_of(&RATES, reading.rate)])),
+        ("File starts at:", reading.first_tc.clone()),
+        ("Ends at:", reading.last_tc.clone()),
+        ("Length:", length_text(reading.total_samples, reading.sample_rate, reading.total_frames)),
+        ("Format:", format!("{} Hz · {}-bit", reading.sample_rate, reading.bit_depth)),
+        ("Level:", format!("{:.1} dBFS", reading.level_db).replace('-', "−")),
+    ])
 }
 
 /// Biphase-mark: toggle at the start of every bit cell, and again mid-cell for a 1. First half-cell low.
@@ -308,6 +337,36 @@ mod tests {
         assert_eq!(level_text(-6), "−6 dBFS");
         assert_eq!(level_text(0), "0 dBFS");
         assert_eq!(amplitude_text(-6), "Amplitude: 50%");
+    }
+
+    #[test]
+    fn reading_lines_match_the_derived_labels() {
+        let reading = Reading {
+            rate: Rate::F29_97,
+            drop_frame: true,
+            first_tc: "01:00:58;00".into(),
+            last_tc: "01:02:00;03".into(),
+            total_frames: 1860,
+            total_samples: 2_978_976,
+            sample_rate: 48000,
+            bit_depth: 16,
+            level_db: -6.0001,
+        };
+        assert_eq!(
+            reading_lines(&reading),
+            [
+                "Frame rate:     29.97 fps DF",
+                "File starts at: 01:00:58;00",
+                "Ends at:        01:02:00;03",
+                "Length:         1 min 2 s · 1,860 frames",
+                "Format:         48000 Hz · 16-bit",
+                "Level:          −6.0 dBFS",
+            ]
+        );
+        let line = |rate, drop_frame| reading_lines(&Reading { rate, drop_frame, ..reading.clone() }).remove(0);
+        assert_eq!(line(Rate::F30, false), "Frame rate:     30 fps NDF");
+        assert_eq!(line(Rate::F25, false), "Frame rate:     25 fps");
+        assert_eq!(file_line(Path::new("/a/b.wav")), "File:           /a/b.wav");
     }
 
     #[test]

@@ -206,6 +206,14 @@ pub fn write_file(config: &Config, path: &Path) -> Result<(), String> {
     write().map_err(|e| format!("{}: {e}", path.display()))
 }
 
+/// The file `write_file` would write.
+#[cfg(test)]
+pub fn render(config: &Config) -> Vec<u8> {
+    let mut out = Vec::new();
+    Job::new(config).unwrap().write(&mut out).unwrap();
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -224,12 +232,6 @@ mod tests {
             bit_depth: 16,
             level_db: -6,
         }
-    }
-
-    fn render(config: &Config) -> Vec<u8> {
-        let mut out = Vec::new();
-        Job::new(config).unwrap().write(&mut out).unwrap();
-        out
     }
 
     fn u32_at(b: &[u8], at: usize) -> u32 {

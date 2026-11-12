@@ -1,6 +1,7 @@
 # LTC Generator
 
 Desktop generator for SMPTE 12M linear timecode (LTC) WAV files, with pre-roll.
+The Read tab opens an LTC WAV file and reports the frame rate, first and last timecode and length found in its audio.
 Rust, with a native [Slint](https://slint.dev) UI (no webview).
 
 ## Install on macOS (Apple Silicon)
@@ -66,6 +67,7 @@ Linux needs `libxkbcommon-x11` (X11) at runtime.
 ```
 cargo test
 LTC_OUT=/some/dir cargo test acceptance_files -- --ignored   # writes sample files for ltcdump
+LTC_IN=/some/file.wav cargo test read_external_file -- --ignored --nocapture   # reads a file, prints the result
 ```
 
 ## Icons
@@ -81,15 +83,17 @@ Slint is used under the [Slint Royalty-free License 2.0](https://github.com/slin
 ```
 src/
   timecode.rs   Rate, Timecode, frame-number conversion (NDF/DF), wrap
-  ltc.rs        timecode -> 80 LTC bits
+  ltc.rs        timecode <-> 80 LTC bits
   encode.rs     bits -> half-bit runs (biphase-mark, exact edge timing)
-  wav.rs        RIFF header, LIST/INFO, sample packing
+  decode.rs     samples -> 80-bit frames (biphase-mark)
+  wav.rs        RIFF header, LIST/INFO, sample packing and unpacking
   job.rs        Config (+ defaults), validation, filename, Derived, file writing
+  read.rs       Reading: frame rate, timecode run and level of a file
   view.rs       edits -> Config, display strings, log lines, waveform path (pure, tested)
   settings.rs   settings.json in the OS config directory
-  main.rs       window setup and callback wiring; writes files on a background thread
+  main.rs       window setup and callback wiring; writes and reads files on background threads
 ui/
-  app.slint       window, form, log, About dialog
+  app.slint       window, Generate and Read tabs, About dialog
   int-field.slint integer field (arrow keys step)
   waveform.slint  one LTC frame, drawn from view::waveform
   platform.slint  per-OS values set at startup

@@ -1,4 +1,4 @@
-import { AboutSlint, Button, CheckBox, ComboBox, LineEdit, Palette, Slider, TextEdit } from "std-widgets.slint";
+import { AboutSlint, Button, CheckBox, ComboBox, LineEdit, Palette, Slider, TabWidget, TextEdit } from "std-widgets.slint";
 import { IntField } from "int-field.slint";
 import { Waveform } from "waveform.slint";
 import { Platform } from "platform.slint";
@@ -69,6 +69,11 @@ export component AppWindow inherits Window {
     // Called by Rust from the writer thread's completion; handled in Rust on the UI thread.
     callback write-finished(message: string);
 
+    // Read tab. Rust sets both from the reader thread's completion.
+    in property <string> read-log: "Open a WAV file to read the timecode in its audio.";
+    in property <bool> reading;
+    callback open();
+
     MenuBar {
         Menu {
             title: "Help";
@@ -121,336 +126,377 @@ export component AppWindow inherits Window {
     }
 
     VerticalLayout {
-        padding: 20px;
-        spacing: 14px;
+        TabWidget {
+            Tab {
+                title: "Generate";
+            VerticalLayout {
+                padding: 20px;
+                spacing: 14px;
 
-        GridLayout {
-            spacing-horizontal: 8px;
-            spacing-vertical: 8px;
+                GridLayout {
+                    spacing-horizontal: 8px;
+                    spacing-vertical: 8px;
 
-            Row {
-                FormLabel {
-                    text: "Project name:";
-                }
+                    Row {
+                        FormLabel {
+                            text: "Project name:";
+                        }
 
-                LineEdit {
-                    text <=> root.project-name;
-                    enabled: !root.busy;
-                    edited(text) => {
-                        root.edited(Field.project-name, text);
+                        LineEdit {
+                            text <=> root.project-name;
+                            enabled: !root.busy;
+                            edited(text) => {
+                                root.edited(Field.project-name, text);
+                            }
+                        }
+                    }
+
+                    Row {
+                        FormLabel {
+                            text: "Track name:";
+                        }
+
+                        LineEdit {
+                            text <=> root.track-name;
+                            enabled: !root.busy;
+                            edited(text) => {
+                                root.edited(Field.track-name, text);
+                            }
+                        }
+                    }
+
+                    Row {
+                        FormLabel {
+                            text: "Track number:";
+                        }
+
+                        HorizontalLayout {
+                            alignment: start;
+                            LineEdit {
+                                min-width: 26px + 3 * 9px + Platform.clear-icon-width;
+                                max-width: self.min-width;
+                                horizontal-alignment: right;
+                                text <=> root.track-number;
+                                enabled: !root.busy;
+                                edited(text) => {
+                                    root.edited(Field.track-number, text);
+                                }
+                            }
+                        }
+                    }
+
+                    Row {
+                        FormLabel {
+                            text: "Start timecode:";
+                        }
+
+                        HorizontalLayout {
+                            alignment: start;
+                            spacing: 3px;
+                            IntField {
+                                digits: 2;
+                                horizontal-alignment: center;
+                                text <=> root.hours;
+                                enabled: !root.busy;
+                                edited(text) => {
+                                    root.edited(Field.hours, text);
+                                }
+                                step(delta) => {
+                                    root.step(Field.hours, delta);
+                                }
+                            }
+
+                            Text {
+                                text: ":";
+                                vertical-alignment: center;
+                            }
+
+                            IntField {
+                                digits: 2;
+                                horizontal-alignment: center;
+                                text <=> root.minutes;
+                                enabled: !root.busy;
+                                edited(text) => {
+                                    root.edited(Field.minutes, text);
+                                }
+                                step(delta) => {
+                                    root.step(Field.minutes, delta);
+                                }
+                            }
+
+                            Text {
+                                text: ":";
+                                vertical-alignment: center;
+                            }
+
+                            IntField {
+                                digits: 2;
+                                horizontal-alignment: center;
+                                text <=> root.seconds;
+                                enabled: !root.busy;
+                                edited(text) => {
+                                    root.edited(Field.seconds, text);
+                                }
+                                step(delta) => {
+                                    root.step(Field.seconds, delta);
+                                }
+                            }
+
+                            Text {
+                                text: root.frame-separator;
+                                vertical-alignment: center;
+                            }
+
+                            IntField {
+                                digits: root.frame-digits;
+                                horizontal-alignment: center;
+                                text <=> root.frames;
+                                enabled: !root.busy;
+                                edited(text) => {
+                                    root.edited(Field.frames, text);
+                                }
+                                step(delta) => {
+                                    root.step(Field.frames, delta);
+                                }
+                            }
+                        }
+                    }
+
+                    Row {
+                        FormLabel {
+                            text: "Duration:";
+                        }
+
+                        HorizontalLayout {
+                            alignment: start;
+                            spacing: 6px;
+                            IntField {
+                                digits: 4;
+                                text <=> root.duration;
+                                enabled: !root.busy;
+                                edited(text) => {
+                                    root.edited(Field.duration, text);
+                                }
+                                step(delta) => {
+                                    root.step(Field.duration, delta);
+                                }
+                            }
+
+                            Text {
+                                text: "minutes";
+                                vertical-alignment: center;
+                            }
+                        }
+                    }
+
+                    Row {
+                        FormLabel {
+                            text: "Pre-roll:";
+                        }
+
+                        HorizontalLayout {
+                            alignment: start;
+                            spacing: 6px;
+                            IntField {
+                                digits: 3;
+                                text <=> root.preroll;
+                                enabled: !root.busy;
+                                edited(text) => {
+                                    root.edited(Field.preroll, text);
+                                }
+                                step(delta) => {
+                                    root.step(Field.preroll, delta);
+                                }
+                            }
+
+                            Text {
+                                text: "seconds";
+                                vertical-alignment: center;
+                            }
+                        }
+                    }
+
+                    Row {
+                        FormLabel {
+                            text: "Frame rate:";
+                        }
+
+                        HorizontalLayout {
+                            alignment: start;
+                            spacing: 14px;
+                            ComboBox {
+                                model: root.rate-labels;
+                                current-index <=> root.rate-index;
+                                enabled: !root.busy;
+                                selected => {
+                                    root.rate-selected(self.current-index);
+                                }
+                            }
+
+                            if root.drop-frame-allowed: CheckBox {
+                                text: "Drop frame";
+                                checked <=> root.drop-frame;
+                                enabled: !root.busy;
+                                toggled => {
+                                    root.drop-frame-toggled(self.checked);
+                                }
+                            }
+                        }
+                    }
+
+                    Row {
+                        FormLabel {
+                            text: "Sample rate:";
+                        }
+
+                        HorizontalLayout {
+                            alignment: start;
+                            ComboBox {
+                                model: root.sample-rate-labels;
+                                current-index <=> root.sample-rate-index;
+                                enabled: !root.busy;
+                                selected => {
+                                    root.sample-rate-selected(self.current-index);
+                                }
+                            }
+                        }
+                    }
+
+                    Row {
+                        FormLabel {
+                            text: "Bit depth:";
+                        }
+
+                        HorizontalLayout {
+                            alignment: start;
+                            ComboBox {
+                                model: root.bit-depth-labels;
+                                current-index <=> root.bit-depth-index;
+                                enabled: !root.busy;
+                                selected => {
+                                    root.bit-depth-selected(self.current-index);
+                                }
+                            }
+                        }
+                    }
+
+                    Row {
+                        FormLabel {
+                            text: "Output level:";
+                        }
+
+                        HorizontalLayout {
+                            alignment: start;
+                            spacing: 8px;
+                            Slider {
+                                width: 180px;
+                                minimum: -18;
+                                maximum: 0;
+                                step: 1;
+                                value <=> root.level-db;
+                                enabled: !root.busy;
+                                changed(value) => {
+                                    root.level-changed(value);
+                                }
+                            }
+
+                            Text {
+                                text: root.level-text;
+                                vertical-alignment: center;
+                            }
+
+                            Text {
+                                text: root.amplitude-text;
+                                vertical-alignment: center;
+                                color: Palette.foreground.transparentize(45%);
+                            }
+                        }
                     }
                 }
-            }
 
-            Row {
-                FormLabel {
-                    text: "Track name:";
+                if root.has-derived: Waveform {
+                    commands: root.wave-commands;
+                    cells: root.wave-cells;
+                    guides: root.wave-guides;
+                    has-level-label: root.wave-has-level-label;
+                    level-label: root.wave-level-label;
+                    level-label-y: root.wave-level-label-y;
                 }
 
-                LineEdit {
-                    text <=> root.track-name;
-                    enabled: !root.busy;
-                    edited(text) => {
-                        root.edited(Field.track-name, text);
+                // The only region that takes up slack; it scrolls.
+                log := TextEdit {
+                    vertical-stretch: 1;
+                    min-height: 110px;
+                    read-only: true;
+                    wrap: word-wrap;
+                    font-family: Platform.mono-font;
+                    font-size: 12px;
+                    text: root.log;
+                    changed content-height => {
+                        if root.log-follow {
+                            self.content-y = min(0px, self.visible-height - self.content-height);
+                        }
                     }
                 }
-            }
 
-            Row {
-                FormLabel {
-                    text: "Track number:";
+                Rectangle {
+                    height: 1px;
+                    background: Palette.border;
                 }
 
                 HorizontalLayout {
-                    alignment: start;
-                    LineEdit {
-                        min-width: 26px + 3 * 9px + Platform.clear-icon-width;
-                        max-width: self.min-width;
-                        horizontal-alignment: right;
-                        text <=> root.track-number;
+                    Button {
+                        text: "Reset to Defaults";
                         enabled: !root.busy;
-                        edited(text) => {
-                            root.edited(Field.track-number, text);
+                        clicked => {
+                            root.reset();
+                        }
+                    }
+
+                    Rectangle { }
+
+                    Button {
+                        text: root.busy ? "Writing…" : "Generate…";
+                        enabled: root.has-derived && !root.busy;
+                        clicked => {
+                            root.generate();
                         }
                     }
                 }
             }
-
-            Row {
-                FormLabel {
-                    text: "Start timecode:";
-                }
-
-                HorizontalLayout {
-                    alignment: start;
-                    spacing: 3px;
-                    IntField {
-                        digits: 2;
-                        horizontal-alignment: center;
-                        text <=> root.hours;
-                        enabled: !root.busy;
-                        edited(text) => {
-                            root.edited(Field.hours, text);
-                        }
-                        step(delta) => {
-                            root.step(Field.hours, delta);
-                        }
-                    }
-
-                    Text {
-                        text: ":";
-                        vertical-alignment: center;
-                    }
-
-                    IntField {
-                        digits: 2;
-                        horizontal-alignment: center;
-                        text <=> root.minutes;
-                        enabled: !root.busy;
-                        edited(text) => {
-                            root.edited(Field.minutes, text);
-                        }
-                        step(delta) => {
-                            root.step(Field.minutes, delta);
-                        }
-                    }
-
-                    Text {
-                        text: ":";
-                        vertical-alignment: center;
-                    }
-
-                    IntField {
-                        digits: 2;
-                        horizontal-alignment: center;
-                        text <=> root.seconds;
-                        enabled: !root.busy;
-                        edited(text) => {
-                            root.edited(Field.seconds, text);
-                        }
-                        step(delta) => {
-                            root.step(Field.seconds, delta);
-                        }
-                    }
-
-                    Text {
-                        text: root.frame-separator;
-                        vertical-alignment: center;
-                    }
-
-                    IntField {
-                        digits: root.frame-digits;
-                        horizontal-alignment: center;
-                        text <=> root.frames;
-                        enabled: !root.busy;
-                        edited(text) => {
-                            root.edited(Field.frames, text);
-                        }
-                        step(delta) => {
-                            root.step(Field.frames, delta);
-                        }
-                    }
-                }
             }
 
-            Row {
-                FormLabel {
-                    text: "Duration:";
-                }
-
-                HorizontalLayout {
-                    alignment: start;
-                    spacing: 6px;
-                    IntField {
-                        digits: 4;
-                        text <=> root.duration;
-                        enabled: !root.busy;
-                        edited(text) => {
-                            root.edited(Field.duration, text);
-                        }
-                        step(delta) => {
-                            root.step(Field.duration, delta);
-                        }
-                    }
-
-                    Text {
-                        text: "minutes";
-                        vertical-alignment: center;
-                    }
-                }
-            }
-
-            Row {
-                FormLabel {
-                    text: "Pre-roll:";
-                }
-
-                HorizontalLayout {
-                    alignment: start;
-                    spacing: 6px;
-                    IntField {
-                        digits: 3;
-                        text <=> root.preroll;
-                        enabled: !root.busy;
-                        edited(text) => {
-                            root.edited(Field.preroll, text);
-                        }
-                        step(delta) => {
-                            root.step(Field.preroll, delta);
-                        }
-                    }
-
-                    Text {
-                        text: "seconds";
-                        vertical-alignment: center;
-                    }
-                }
-            }
-
-            Row {
-                FormLabel {
-                    text: "Frame rate:";
-                }
-
-                HorizontalLayout {
-                    alignment: start;
+            Tab {
+                title: "Read";
+                VerticalLayout {
+                    padding: 20px;
                     spacing: 14px;
-                    ComboBox {
-                        model: root.rate-labels;
-                        current-index <=> root.rate-index;
-                        enabled: !root.busy;
-                        selected => {
-                            root.rate-selected(self.current-index);
+
+                    TextEdit {
+                        vertical-stretch: 1;
+                        read-only: true;
+                        wrap: word-wrap;
+                        font-family: Platform.mono-font;
+                        font-size: 12px;
+                        text: root.read-log;
+                    }
+
+                    Rectangle {
+                        height: 1px;
+                        background: Palette.border;
+                    }
+
+                    HorizontalLayout {
+                        Rectangle { }
+
+                        Button {
+                            text: root.reading ? "Reading…" : "Open…";
+                            enabled: !root.reading;
+                            clicked => {
+                                root.open();
+                            }
                         }
                     }
-
-                    if root.drop-frame-allowed: CheckBox {
-                        text: "Drop frame";
-                        checked <=> root.drop-frame;
-                        enabled: !root.busy;
-                        toggled => {
-                            root.drop-frame-toggled(self.checked);
-                        }
-                    }
-                }
-            }
-
-            Row {
-                FormLabel {
-                    text: "Sample rate:";
-                }
-
-                HorizontalLayout {
-                    alignment: start;
-                    ComboBox {
-                        model: root.sample-rate-labels;
-                        current-index <=> root.sample-rate-index;
-                        enabled: !root.busy;
-                        selected => {
-                            root.sample-rate-selected(self.current-index);
-                        }
-                    }
-                }
-            }
-
-            Row {
-                FormLabel {
-                    text: "Bit depth:";
-                }
-
-                HorizontalLayout {
-                    alignment: start;
-                    ComboBox {
-                        model: root.bit-depth-labels;
-                        current-index <=> root.bit-depth-index;
-                        enabled: !root.busy;
-                        selected => {
-                            root.bit-depth-selected(self.current-index);
-                        }
-                    }
-                }
-            }
-
-            Row {
-                FormLabel {
-                    text: "Output level:";
-                }
-
-                HorizontalLayout {
-                    alignment: start;
-                    spacing: 8px;
-                    Slider {
-                        width: 180px;
-                        minimum: -18;
-                        maximum: 0;
-                        step: 1;
-                        value <=> root.level-db;
-                        enabled: !root.busy;
-                        changed(value) => {
-                            root.level-changed(value);
-                        }
-                    }
-
-                    Text {
-                        text: root.level-text;
-                        vertical-alignment: center;
-                    }
-
-                    Text {
-                        text: root.amplitude-text;
-                        vertical-alignment: center;
-                        color: Palette.foreground.transparentize(45%);
-                    }
-                }
-            }
-        }
-
-        if root.has-derived: Waveform {
-            commands: root.wave-commands;
-            cells: root.wave-cells;
-            guides: root.wave-guides;
-            has-level-label: root.wave-has-level-label;
-            level-label: root.wave-level-label;
-            level-label-y: root.wave-level-label-y;
-        }
-
-        // The only region that takes up slack; it scrolls.
-        log := TextEdit {
-            vertical-stretch: 1;
-            min-height: 110px;
-            read-only: true;
-            wrap: word-wrap;
-            font-family: Platform.mono-font;
-            font-size: 12px;
-            text: root.log;
-            changed content-height => {
-                if root.log-follow {
-                    self.content-y = min(0px, self.visible-height - self.content-height);
-                }
-            }
-        }
-
-        Rectangle {
-            height: 1px;
-            background: Palette.border;
-        }
-
-        HorizontalLayout {
-            Button {
-                text: "Reset to Defaults";
-                enabled: !root.busy;
-                clicked => {
-                    root.reset();
-                }
-            }
-
-            Rectangle { }
-
-            Button {
-                text: root.busy ? "Writing…" : "Generate…";
-                enabled: root.has-derived && !root.busy;
-                clicked => {
-                    root.generate();
                 }
             }
         }

@@ -1,8 +1,10 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod decode;
 mod encode;
 mod job;
 mod ltc;
+mod read;
 mod settings;
 mod timecode;
 mod view;
@@ -175,6 +177,31 @@ fn main() {
             s.notice = Some(message.into());
             ui.set_log_follow(true);
             render(&ui, &s);
+        });
+    }
+
+    {
+        let weak = ui.as_weak();
+        ui.on_open(move || {
+            let ui = weak.unwrap();
+            let Some(path) = rfd::FileDialog::new().add_filter("WAV", &["wav"]).pick_file() else {
+                return;
+            };
+            let mut log = vec![view::file_line(&path)];
+            ui.set_read_log(log[0].as_str().into());
+            ui.set_reading(true);
+            let weak = ui.as_weak();
+            std::thread::spawn(move || {
+                match read::read_file(&path) {
+                    Ok(reading) => log.extend(view::reading_lines(&reading)),
+                    Err(error) => log.push(error),
+                }
+                weak.upgrade_in_event_loop(move |ui| {
+                    ui.set_read_log(log.join("\n").into());
+                    ui.set_reading(false);
+                })
+                .expect("event loop is running");
+            });
         });
     }
 
