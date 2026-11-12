@@ -5,7 +5,20 @@ Tauri 2, Rust core, React + TypeScript frontend.
 
 ## Install on macOS (Apple Silicon)
 
-There is no prebuilt download; the app is built from source on the Mac it runs on.
+### Prebuilt
+
+Every push to `main` builds a disk image on GitHub Actions.
+
+1. Open the latest successful run of [Build macOS app](https://github.com/olliakselin/ltc-generator/actions/workflows/build-macos.yml) (requires being signed in to GitHub with access to the repository).
+2. Under **Artifacts**, download `LTC-Generator-macos-arm64` and unzip it.
+3. Open the `.dmg` and drag `LTC Generator` to `Applications`.
+4. The app is unsigned and not notarized, so Gatekeeper blocks a downloaded copy. Clear the quarantine flag once per download:
+
+   ```
+   xattr -cr "/Applications/LTC Generator.app"
+   ```
+
+### From source
 
 1. Install the build tools (once):
 
@@ -34,11 +47,7 @@ There is no prebuilt download; the app is built from source on the Mac it runs o
 
    A disk image is also written to `src-tauri/target/release/bundle/dmg/`.
 
-The app is unsigned and not notarized. A copy built on the same Mac opens normally. A copy transferred from another Mac is blocked by Gatekeeper; clear the quarantine flag to run it:
-
-```
-xattr -cr "/Applications/LTC Generator.app"
-```
+A copy built on the same Mac opens normally, without the `xattr` step.
 
 ## Development
 
