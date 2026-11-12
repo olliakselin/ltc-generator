@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { save } from "@tauri-apps/plugin-dialog";
 import { BIT_DEPTHS, RATES, SAMPLE_RATES, describe, generate } from "./api";
 import type { Config, Derived, Rate } from "./api";
@@ -51,6 +51,11 @@ export default function App() {
   const derived = description !== null && "derived" in description ? description.derived : null;
   const error = description !== null && "error" in description ? description.error : null;
   const busy = status.kind === "busy";
+
+  const logRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (status.kind === "saved" || status.kind === "failed") logRef.current!.scrollTop = logRef.current!.scrollHeight;
+  }, [status]);
 
   const onGenerate = async (filename: string) => {
     const path = await save({ defaultPath: filename, filters: [{ name: "WAV", extensions: ["wav"] }] });
@@ -167,16 +172,17 @@ export default function App() {
         <LevelSlider value={config.levelDb} onChange={(levelDb) => update({ levelDb })} />
       </fieldset>
 
-      {derived && (
-        <>
-          <WaveformPreview bits={derived.previewBits} levelDb={config.levelDb} />
-          <dl className="form">
+      {derived && <WaveformPreview bits={derived.previewBits} levelDb={config.levelDb} />}
+
+      <div className="log" ref={logRef}>
+        {derived && (
+          <dl>
             <dt>File:</dt>
-            <dd className="numeric">{derived.filename}</dd>
+            <dd>{derived.filename}</dd>
             <dt>File starts at:</dt>
-            <dd className="numeric">{derived.firstTc}</dd>
+            <dd>{derived.firstTc}</dd>
             <dt>Ends at:</dt>
-            <dd className="numeric">{derived.lastTc}</dd>
+            <dd>{derived.lastTc}</dd>
             <dt>Length:</dt>
             <dd>
               {formatDuration(derived.totalSamples / config.sampleRate)} · {derived.totalFrames.toLocaleString("en")} frames
@@ -184,9 +190,11 @@ export default function App() {
             <dt>Size:</dt>
             <dd>{formatBytes(derived.fileBytes)}</dd>
           </dl>
-        </>
-      )}
-      {error && <p className="message error">{error}</p>}
+        )}
+        {error && <p className="error">{error}</p>}
+        {status.kind === "saved" && <p>Saved {status.path}</p>}
+        {status.kind === "failed" && <p className="error">{status.error}</p>}
+      </div>
 
       <footer>
         <button
@@ -207,8 +215,6 @@ export default function App() {
           {busy ? "Writing…" : "Generate…"}
         </button>
       </footer>
-      {status.kind === "saved" && <p className="message secondary">Saved {status.path}</p>}
-      {status.kind === "failed" && <p className="message error">{status.error}</p>}
     </main>
   );
 }
