@@ -8,9 +8,9 @@ Rust, with a native [Slint](https://slint.dev) UI (no webview).
 
 ### Prebuilt
 
-Every push to `main` builds a disk image on GitHub Actions.
+A disk image is built on GitHub Actions, on request only.
 
-1. Open the latest successful run of [Build macOS app](https://github.com/olliakselin/ltc-generator/actions/workflows/build-macos.yml) (requires being signed in to GitHub with access to the repository).
+1. Open [Build macOS app](https://github.com/olliakselin/ltc-generator/actions/workflows/build-macos.yml) (requires being signed in to GitHub with access to the repository). To build the current code, choose **Run workflow**, pick the branch and wait for the run to finish. Otherwise open the latest successful run.
 2. Under **Artifacts**, download `LTC-Generator-macos-arm64` and unzip it.
 3. Open the `.dmg` and drag `LTC Generator` to `Applications`.
 4. The app is unsigned and not notarized, so Gatekeeper blocks a downloaded copy. Clear the quarantine flag once per download:
