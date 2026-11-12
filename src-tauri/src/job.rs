@@ -1,0 +1,362 @@
+use std::fs::File;
+use std::io::{self, BufWriter, Write};
+use std::path::Path;
+
+use serde::{Deserialize, Serialize};
+
+use crate::encode::{encode, Timing};
+use crate::ltc::frame_bits;
+use crate::timecode::{Counting, Rate, Timecode};
+use crate::wav::{self, Levels};
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Config {
+    pub rate: Rate,
+    pub drop_frame: bool,
+    pub start: Timecode,
+    pub duration_minutes: u32,
+    pub preroll_seconds: u32,
+    pub sample_rate: u32,
+    pub bit_depth: u8,
+    pub level_db: i8,
+}
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Derived {
+    pub filename: String,
+    pub first_tc: String,
+    pub last_tc: String,
+    pub total_frames: u32,
+    pub total_samples: u64,
+    pub file_bytes: u64,
+    pub preview_bits: Vec<u8>,
+}
+
+/// A validated job.
+struct Job<'a> {
+    config: &'a Config,
+    counting: Counting,
+    first_frame: u32,
+    total_frames: u32,
+    timing: Timing,
+    total_samples: u64,
+    file_bytes: u64,
+}
+
+impl<'a> Job<'a> {
+    fn new(config: &'a Config) -> Result<Self, String> {
+        let counting = Counting::new(config.rate, config.drop_frame)?;
+        counting.validate(config.start)?;
+        if !(1..=1440).contains(&config.duration_minutes) {
+            return Err("Duration must be 1–1440 minutes".into());
+        }
+        if config.preroll_seconds > 600 {
+            return Err("Pre-roll must be 0–600 seconds".into());
+        }
+        if ![44100, 48000].contains(&config.sample_rate) {
+            return Err("Sample rate must be 44100 or 48000".into());
+        }
+        if ![8, 16, 24].contains(&config.bit_depth) {
+            return Err("Bit depth must be 8, 16 or 24".into());
+        }
+        if !(-18..=0).contains(&config.level_db) {
+            return Err("Level must be −18…0 dBFS".into());
+        }
+
+        let nominal = config.rate.nominal();
+        let preroll_frames = config.preroll_seconds * nominal;
+        let total_frames = preroll_frames + config.duration_minutes * 60 * nominal;
+        let timing = Timing::new(config.sample_rate, config.rate);
+        let total_samples = timing.total_samples(u64::from(total_frames));
+        let file_bytes = wav::file_bytes(total_samples, config.bit_depth);
+        if file_bytes > u64::from(u32::MAX) {
+            return Err(format!(
+                "File would be {:.2} GiB; WAV is limited to 4 GiB. Reduce duration, sample rate or bit depth.",
+                file_bytes as f64 / (1u64 << 30) as f64
+            ));
+        }
+
+        Ok(Self {
+            config,
+            counting,
+            first_frame: counting.rewind(counting.frame_number(config.start), preroll_frames),
+            total_frames,
+            timing,
+            total_samples,
+            file_bytes,
+        })
+    }
+
+    fn timecode(&self, index: u32) -> Timecode {
+        self.counting.timecode(self.counting.advance(self.first_frame, index))
+    }
+
+    fn bits(&self, index: u32) -> [u8; 80] {
+        frame_bits(self.timecode(index), self.config.drop_frame, self.config.rate)
+    }
+
+    fn filename(&self) -> String {
+        let c = self.config;
+        let rate = match c.rate {
+            Rate::F23_976 => "23_976",
+            Rate::F24 => "24",
+            Rate::F25 => "25",
+            Rate::F29_97 => "29_97",
+            Rate::F30 => "30",
+        };
+        let drop = match (c.rate.allows_drop_frame(), c.drop_frame) {
+            (false, _) => "",
+            (true, false) => "_NDF",
+            (true, true) => "_DF",
+        };
+        let preroll = if c.preroll_seconds > 0 {
+            format!("_PR{}s", c.preroll_seconds)
+        } else {
+            String::new()
+        };
+        format!(
+            "LTC_{:02}{:02}{:02}{:02}_{}mins_{}{}_FPS_{}x{}{}.wav",
+            c.start.hh, c.start.mm, c.start.ss, c.start.ff, c.duration_minutes, rate, drop, c.sample_rate, c.bit_depth, preroll
+        )
+    }
+
+    fn write(&self, w: &mut impl Write) -> io::Result<()> {
+        let c = self.config;
+        let levels = Levels::new(c.bit_depth, c.level_db);
+        wav::write_header(w, c.sample_rate, c.bit_depth, self.total_samples)?;
+        encode(self.timing, (0..self.total_frames).map(|i| self.bits(i)), |high, count| {
+            let sample = levels.bytes(high);
+            for _ in 0..count {
+                w.write_all(sample)?;
+            }
+            Ok::<(), io::Error>(())
+        })?;
+        wav::write_trailer(w, self.total_samples, c.bit_depth)
+    }
+}
+
+pub fn describe(config: &Config) -> Result<Derived, String> {
+    let job = Job::new(config)?;
+    Ok(Derived {
+        filename: job.filename(),
+        first_tc: job.timecode(0).display(config.drop_frame),
+        last_tc: job.timecode(job.total_frames - 1).display(config.drop_frame),
+        total_frames: job.total_frames,
+        total_samples: job.total_samples,
+        file_bytes: job.file_bytes,
+        preview_bits: job.bits(0).to_vec(),
+    })
+}
+
+pub fn write_file(config: &Config, path: &Path) -> Result<(), String> {
+    let job = Job::new(config)?;
+    let write = || -> io::Result<()> {
+        let mut w = BufWriter::with_capacity(1 << 20, File::create(path)?);
+        job.write(&mut w)?;
+        w.flush()
+    };
+    write().map_err(|e| format!("{}: {e}", path.display()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn config() -> Config {
+        Config {
+            rate: Rate::F30,
+            drop_frame: false,
+            start: Timecode { hh: 1, mm: 0, ss: 0, ff: 0 },
+            duration_minutes: 1,
+            preroll_seconds: 0,
+            sample_rate: 48000,
+            bit_depth: 16,
+            level_db: -6,
+        }
+    }
+
+    fn render(config: &Config) -> Vec<u8> {
+        let mut out = Vec::new();
+        Job::new(config).unwrap().write(&mut out).unwrap();
+        out
+    }
+
+    fn u32_at(b: &[u8], at: usize) -> u32 {
+        u32::from_le_bytes(b[at..at + 4].try_into().unwrap())
+    }
+
+    fn u16_at(b: &[u8], at: usize) -> u16 {
+        u16::from_le_bytes(b[at..at + 2].try_into().unwrap())
+    }
+
+    #[test]
+    fn wav_16_bit() {
+        let c = config();
+        let file = render(&c);
+        assert_eq!(file.len() as u64, describe(&c).unwrap().file_bytes);
+        assert_eq!(&file[0..4], b"RIFF");
+        assert_eq!(u32_at(&file, 4) as usize, file.len() - 8);
+        assert_eq!(&file[8..16], b"WAVEfmt ");
+        assert_eq!(u32_at(&file, 16), 16);
+        assert_eq!(u16_at(&file, 20), 1);
+        assert_eq!(u16_at(&file, 22), 1);
+        assert_eq!(u32_at(&file, 24), 48000);
+        assert_eq!(u32_at(&file, 28), 96000);
+        assert_eq!(u16_at(&file, 32), 2);
+        assert_eq!(u16_at(&file, 34), 16);
+        assert_eq!(&file[36..40], b"data");
+        assert_eq!(u32_at(&file, 40), 5_760_000);
+        assert_eq!(&file[44 + 5_760_000..44 + 5_760_008], b"LIST\x3c\0\0\0");
+        assert_eq!(44 + 5_760_000 + 8 + 0x3c, file.len());
+
+        let mut values: Vec<i16> = file[44..44 + 5_760_000]
+            .chunks(2)
+            .map(|s| i16::from_le_bytes([s[0], s[1]]))
+            .collect();
+        assert_eq!(values[0], -16422);
+        values.sort_unstable();
+        values.dedup();
+        assert_eq!(values, [-16422, 16422]);
+    }
+
+    #[test]
+    fn wav_8_bit_unsigned_with_pad() {
+        let c = Config { bit_depth: 8, rate: Rate::F23_976, sample_rate: 44100, level_db: 0, ..config() };
+        let file = render(&c);
+        let d = describe(&c).unwrap();
+        assert_eq!(d.total_samples, 2_648_646);
+        assert_eq!(u16_at(&file, 32), 1);
+        assert_eq!(u16_at(&file, 34), 8);
+        assert_eq!(u32_at(&file, 28), 44100);
+        assert_eq!(u32_at(&file, 40), 2_648_646);
+        assert_eq!(file[44], 1);
+        let mut values = file[44..44 + 2_648_646].to_vec();
+        values.sort_unstable();
+        values.dedup();
+        assert_eq!(values, [1, 255]);
+        assert_eq!(&file[44 + 2_648_646..44 + 2_648_650], b"LIST");
+        assert_eq!(u32_at(&file, 4) as usize, file.len() - 8);
+
+        assert_eq!(wav::file_bytes(3, 8), 44 + 4 + 68);
+        assert_eq!(wav::file_bytes(3, 24), 44 + 10 + 68);
+    }
+
+    #[test]
+    fn wav_24_bit() {
+        let c = Config { bit_depth: 24, level_db: 0, ..config() };
+        let file = render(&c);
+        assert_eq!(u16_at(&file, 32), 3);
+        assert_eq!(u16_at(&file, 34), 24);
+        assert_eq!(u32_at(&file, 28), 144_000);
+        assert_eq!(u32_at(&file, 40), 8_640_000);
+        assert_eq!(&file[44..47], [0x01, 0x00, 0x80]);
+        assert_eq!(u32_at(&file, 4) as usize, file.len() - 8);
+    }
+
+    #[test]
+    fn filenames() {
+        let tc = |hh, mm, ss, ff| Timecode { hh, mm, ss, ff };
+        let name = |c: Config| describe(&c).unwrap().filename;
+        assert_eq!(name(config()), "LTC_01000000_1mins_30_NDF_FPS_48000x16.wav");
+        assert_eq!(
+            name(Config { start: tc(1, 0, 59, 20), rate: Rate::F29_97, drop_frame: true, ..config() }),
+            "LTC_01005920_1mins_29_97_DF_FPS_48000x16.wav"
+        );
+        assert_eq!(
+            name(Config { start: tc(0, 0, 59, 28), drop_frame: true, sample_rate: 44100, bit_depth: 24, ..config() }),
+            "LTC_00005928_1mins_30_DF_FPS_44100x24.wav"
+        );
+        assert_eq!(
+            name(Config { start: tc(23, 59, 59, 24), rate: Rate::F25, bit_depth: 8, ..config() }),
+            "LTC_23595924_1mins_25_FPS_48000x8.wav"
+        );
+        assert_eq!(
+            name(Config { start: tc(10, 0, 0, 0), rate: Rate::F24, duration_minutes: 2, sample_rate: 44100, bit_depth: 8, ..config() }),
+            "LTC_10000000_2mins_24_FPS_44100x8.wav"
+        );
+        assert_eq!(
+            name(Config { duration_minutes: 5, preroll_seconds: 2, ..config() }),
+            "LTC_01000000_5mins_30_NDF_FPS_48000x16_PR2s.wav"
+        );
+        assert_eq!(
+            name(Config { start: tc(0, 0, 0, 23), rate: Rate::F23_976, ..config() }),
+            "LTC_00000023_1mins_23_976_FPS_48000x16.wav"
+        );
+    }
+
+    #[test]
+    fn preroll() {
+        let c = Config { preroll_seconds: 2, ..config() };
+        let d = describe(&c).unwrap();
+        assert_eq!(d.first_tc, "00:59:58:00");
+        assert_eq!(d.last_tc, "01:00:59:29");
+        assert_eq!(d.total_frames, 1860);
+        assert_eq!(d.total_samples, 2_976_000);
+
+        let c = Config {
+            rate: Rate::F29_97,
+            drop_frame: true,
+            start: Timecode { hh: 1, mm: 1, ss: 0, ff: 2 },
+            preroll_seconds: 2,
+            ..config()
+        };
+        let d = describe(&c).unwrap();
+        assert_eq!(d.first_tc, "01:00:58;00");
+        assert_eq!(d.last_tc, "01:02:00;03");
+        assert_eq!(d.preview_bits[10], 1);
+
+        let c = Config { start: Timecode { hh: 0, mm: 0, ss: 1, ff: 0 }, preroll_seconds: 2, ..config() };
+        assert_eq!(describe(&c).unwrap().first_tc, "23:59:59:00");
+    }
+
+    #[test]
+    fn limits_and_validation() {
+        let big = Config { duration_minutes: 1440, bit_depth: 24, ..config() };
+        assert!(describe(&big).unwrap_err().contains("4 GiB"));
+        let ok = Config { duration_minutes: 1440, bit_depth: 8, sample_rate: 44100, ..config() };
+        assert!(describe(&ok).is_ok());
+
+        let bad = |c: Config| assert!(describe(&c).is_err());
+        bad(Config { duration_minutes: 0, ..config() });
+        bad(Config { duration_minutes: 1441, ..config() });
+        bad(Config { preroll_seconds: 601, ..config() });
+        bad(Config { sample_rate: 96000, ..config() });
+        bad(Config { bit_depth: 32, ..config() });
+        bad(Config { level_db: 1, ..config() });
+        bad(Config { level_db: -19, ..config() });
+        bad(Config { rate: Rate::F25, drop_frame: true, ..config() });
+        bad(Config { drop_frame: true, start: Timecode { hh: 1, mm: 1, ss: 0, ff: 0 }, ..config() });
+        bad(Config { rate: Rate::F24, start: Timecode { hh: 1, mm: 0, ss: 0, ff: 24 }, ..config() });
+    }
+}
+
+/// Writes sample files for decoding with external tools:
+/// `LTC_OUT=/some/dir cargo test acceptance_files -- --ignored`
+#[cfg(test)]
+#[test]
+#[ignore]
+fn acceptance_files() {
+    let dir = std::path::PathBuf::from(std::env::var("LTC_OUT").expect("set LTC_OUT to an output directory"));
+    let base = Config {
+        rate: Rate::F25,
+        drop_frame: false,
+        start: Timecode { hh: 1, mm: 0, ss: 0, ff: 0 },
+        duration_minutes: 1,
+        preroll_seconds: 2,
+        sample_rate: 48000,
+        bit_depth: 16,
+        level_db: -6,
+    };
+    let configs = [
+        base.clone(),
+        Config { rate: Rate::F29_97, drop_frame: true, start: Timecode { hh: 1, mm: 1, ss: 0, ff: 2 }, ..base.clone() },
+        Config { rate: Rate::F23_976, sample_rate: 44100, start: Timecode { hh: 0, mm: 0, ss: 1, ff: 0 }, ..base.clone() },
+        Config { rate: Rate::F30, preroll_seconds: 0, ..base },
+    ];
+    for config in configs {
+        let name = describe(&config).unwrap().filename;
+        write_file(&config, &dir.join(name)).unwrap();
+    }
+}
