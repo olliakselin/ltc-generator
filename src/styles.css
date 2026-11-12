@@ -1,210 +1,140 @@
 :root {
-  --bg: #14181d;
-  --panel: #1c2229;
-  --border: #2c3440;
-  --text: #e4e8ee;
-  --muted: #7d8896;
-  --accent: #4cc38a;
-  --accent-text: #08130d;
-  --error: #f0736a;
-  color-scheme: dark;
-  font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: light dark;
+  font: 13px/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --window: #ececec;
+  --secondary: rgb(0 0 0 / 55%);
+  --separator: rgb(0 0 0 / 12%);
+  --guide: rgb(0 0 0 / 40%);
+  --signal: #1d1d1f;
+  --error: #c4281c;
 }
 
-* {
-  box-sizing: border-box;
+@media (prefers-color-scheme: dark) {
+  :root {
+    --window: #1e1e1e;
+    --secondary: rgb(255 255 255 / 55%);
+    --separator: rgb(255 255 255 / 14%);
+    --guide: rgb(255 255 255 / 40%);
+    --signal: #f2f2f2;
+    --error: #ff6b5e;
+  }
 }
 
 body {
   margin: 0;
-  background: var(--bg);
-  color: var(--text);
+  background: var(--window);
+  color: CanvasText;
+  cursor: default;
   user-select: none;
   -webkit-user-select: none;
 }
 
 main {
-  max-width: 560px;
-  margin: 0 auto;
   padding: 20px;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 14px;
 }
 
-fieldset {
+input,
+select,
+button {
+  font: inherit;
+  margin: 0;
+}
+
+/* Two-column form: right-aligned labels, controls on the right. */
+.form {
   border: 0;
   margin: 0;
   padding: 0;
   min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-section > label,
-section > div > label:not(.check) {
-  display: block;
-  margin-bottom: 6px;
-  color: var(--muted);
-  font-size: 12px;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-}
-
-.pair {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 16px;
-}
-
-.row {
-  display: flex;
-  flex-wrap: wrap;
+  grid-template-columns: 100px 1fr;
   align-items: center;
-  gap: 12px;
+  gap: 8px 8px;
 }
 
-.mono,
-input[type="text"] {
-  font-family: ui-monospace, Menlo, Consolas, monospace;
-  font-variant-numeric: tabular-nums;
-}
-
-input[type="text"] {
-  width: 100%;
-  padding: 7px 10px;
-  background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  color: var(--text);
-  font-size: 15px;
-}
-
-input:focus-visible,
-button:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
-}
-
-.timecode {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.timecode input {
-  width: 3.2em;
-  text-align: center;
-  font-size: 22px;
-}
-
-.timecode span {
-  color: var(--muted);
-  font-size: 22px;
-}
-
-.segmented {
-  display: inline-flex;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  overflow: hidden;
-}
-
-.segmented button {
-  border: 0;
-  border-radius: 0;
-  border-right: 1px solid var(--border);
-}
-
-.segmented button:last-child {
-  border-right: 0;
-}
-
-.segmented button.selected {
-  background: var(--accent);
-  color: var(--accent-text);
-}
-
-button {
-  padding: 7px 12px;
-  background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  color: var(--text);
-  font: inherit;
-  cursor: pointer;
-}
-
-button:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-
-button.primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--accent-text);
-  font-weight: 600;
-  flex: 1;
-}
-
-.check {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.check input,
-.level input {
-  accent-color: var(--accent);
-}
-
-.level {
-  display: grid;
-  grid-template-columns: 1fr auto auto;
-  align-items: center;
-  gap: 12px;
-}
-
-.level .mono {
-  min-width: 5.5em;
+.form > label,
+.form > dt {
   text-align: right;
 }
 
-.muted {
-  color: var(--muted);
+.form > select {
+  justify-self: start;
 }
 
-.waveform {
-  width: 100%;
-  background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 6px 8px;
-}
-
-.derived {
-  margin: 0;
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 4px 16px;
-}
-
-.derived dt {
-  color: var(--muted);
-}
-
-.derived dd {
+.form > dd {
   margin: 0;
   overflow-wrap: anywhere;
   user-select: text;
   -webkit-user-select: text;
 }
 
+dl.form {
+  gap: 3px 8px;
+}
+
+dl.form > dt {
+  color: var(--secondary);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.row > label {
+  margin-left: 8px;
+}
+
+.numeric,
+input[type="text"] {
+  font-variant-numeric: tabular-nums;
+}
+
+input[type="text"] {
+  text-align: right;
+}
+
+.timecode {
+  gap: 3px;
+}
+
+.timecode input {
+  text-align: center;
+}
+
+input[type="range"] {
+  flex: 1;
+  max-width: 180px;
+}
+
+.secondary {
+  color: var(--secondary);
+}
+
+.waveform {
+  width: 100%;
+  color: var(--signal);
+  background: Canvas;
+  border: 1px solid var(--separator);
+  border-radius: 6px;
+  padding: 6px 8px;
+  box-sizing: border-box;
+}
+
 footer {
   display: flex;
+  justify-content: space-between;
   gap: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--separator);
+}
+
+button {
+  min-width: 90px;
 }
 
 .message {
@@ -212,10 +142,6 @@ footer {
   overflow-wrap: anywhere;
   user-select: text;
   -webkit-user-select: text;
-}
-
-.message.ok {
-  color: var(--accent);
 }
 
 .message.error {

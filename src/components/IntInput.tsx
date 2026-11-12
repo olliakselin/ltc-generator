@@ -6,15 +6,18 @@ interface Props {
   /** Zero-pad the displayed value to the width of `max`. */
   padded?: boolean;
   ariaLabel?: string;
+  id?: string;
 }
 
 /** Integer field keeping the last typed digits (as many as `max` has). Does not clamp: out-of-range values are rejected by the core's validation. */
-export function IntInput({ value, min, max, onChange, padded = false, ariaLabel }: Props) {
+export function IntInput({ value, min, max, onChange, padded = false, ariaLabel, id }: Props) {
   const width = String(max).length;
   return (
     <input
       type="text"
       inputMode="numeric"
+      id={id}
+      size={width}
       aria-label={ariaLabel}
       title={`${min}–${max}`}
       value={padded ? String(value).padStart(width, "0") : String(value)}

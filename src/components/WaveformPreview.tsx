@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { amplitude } from "./LevelSlider";
 
 interface Props {
@@ -26,8 +26,20 @@ function halfCells(bits: number[]): boolean[] {
 export function WaveformPreview({ bits, levelDb }: Props) {
   const ref = useRef<HTMLCanvasElement>(null);
 
+  const [scheme, setScheme] = useState(0);
+
+  useEffect(() => {
+    const query = window.matchMedia("(prefers-color-scheme: dark)");
+    const redraw = () => setScheme((n) => n + 1);
+    query.addEventListener("change", redraw);
+    return () => query.removeEventListener("change", redraw);
+  }, []);
+
   useEffect(() => {
     const canvas = ref.current!;
+    const style = getComputedStyle(canvas);
+    const signalColor = style.color;
+    const guideColor = style.getPropertyValue("--guide");
     const scale = window.devicePixelRatio;
     canvas.width = WIDTH * scale;
     canvas.height = HEIGHT * scale;
@@ -42,7 +54,7 @@ export function WaveformPreview({ bits, levelDb }: Props) {
     const yLow = mid + swing;
 
     g.lineWidth = 1;
-    g.strokeStyle = "#2c3440";
+    g.strokeStyle = guideColor;
     g.setLineDash([3, 3]);
     for (const y of [mid - full, mid, mid + full]) {
       g.beginPath();
@@ -52,8 +64,8 @@ export function WaveformPreview({ bits, levelDb }: Props) {
     }
     g.setLineDash([]);
 
-    g.fillStyle = "#7d8896";
-    g.font = "10px ui-monospace, Menlo, Consolas, monospace";
+    g.fillStyle = guideColor;
+    g.font = "10px system-ui, sans-serif";
     g.textBaseline = "middle";
     g.fillText("0 dB", 0, mid - full);
     if (levelDb < 0) {
@@ -62,7 +74,7 @@ export function WaveformPreview({ bits, levelDb }: Props) {
 
     const cells = halfCells(bits);
     const step = (WIDTH - LABEL_WIDTH) / cells.length;
-    g.strokeStyle = "#4cc38a";
+    g.strokeStyle = signalColor;
     g.lineWidth = 1.5;
     g.lineJoin = "miter";
     g.beginPath();
@@ -74,7 +86,7 @@ export function WaveformPreview({ bits, levelDb }: Props) {
       g.lineTo(x + step, y);
     });
     g.stroke();
-  }, [bits, levelDb]);
+  }, [bits, levelDb, scheme]);
 
   return <canvas ref={ref} className="waveform" style={{ aspectRatio: `${WIDTH} / ${HEIGHT}` }} />;
 }

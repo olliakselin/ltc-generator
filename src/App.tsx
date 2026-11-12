@@ -5,7 +5,7 @@ import type { Config, Derived, Rate } from "./api";
 import { DEFAULTS, allowsDropFrame, loadSettings, nominalFps, saveSettings } from "./settings";
 import { IntInput } from "./components/IntInput";
 import { LevelSlider } from "./components/LevelSlider";
-import { Segmented } from "./components/Segmented";
+import { Select } from "./components/Select";
 import { TimecodeInput } from "./components/TimecodeInput";
 import { WaveformPreview } from "./components/WaveformPreview";
 
@@ -66,89 +66,91 @@ export default function App() {
 
   return (
     <main>
-      <fieldset disabled={busy}>
-        <section>
-          <label>Start timecode</label>
-          <TimecodeInput
-            value={config.start}
-            maxFrames={nominalFps(config.rate) - 1}
-            dropFrame={config.dropFrame}
-            onChange={(start) => update({ start })}
+      <fieldset className="form" disabled={busy}>
+        <label>Start timecode:</label>
+        <TimecodeInput
+          value={config.start}
+          maxFrames={nominalFps(config.rate) - 1}
+          dropFrame={config.dropFrame}
+          onChange={(start) => update({ start })}
+        />
+
+        <label htmlFor="duration">Duration:</label>
+        <div className="row">
+          <IntInput
+            id="duration"
+            value={config.durationMinutes}
+            min={1}
+            max={1440}
+            onChange={(durationMinutes) => update({ durationMinutes })}
           />
-        </section>
+          minutes
+        </div>
 
-        <section className="pair">
-          <div>
-            <label>Duration (min)</label>
-            <IntInput
-              value={config.durationMinutes}
-              min={1}
-              max={1440}
-              ariaLabel="Duration in minutes"
-              onChange={(durationMinutes) => update({ durationMinutes })}
-            />
-          </div>
-          <div>
-            <label>Pre-roll (s)</label>
-            <IntInput
-              value={config.prerollSeconds}
-              min={0}
-              max={600}
-              ariaLabel="Pre-roll in seconds"
-              onChange={(prerollSeconds) => update({ prerollSeconds })}
-            />
-          </div>
-        </section>
+        <label htmlFor="preroll">Pre-roll:</label>
+        <div className="row">
+          <IntInput
+            id="preroll"
+            value={config.prerollSeconds}
+            min={0}
+            max={600}
+            onChange={(prerollSeconds) => update({ prerollSeconds })}
+          />
+          seconds
+        </div>
 
-        <section>
-          <label>Frame rate</label>
-          <div className="row">
-            <Segmented options={RATES} value={config.rate} onChange={setRate} />
-            {allowsDropFrame(config.rate) && (
-              <label className="check">
-                <input
-                  type="checkbox"
-                  checked={config.dropFrame}
-                  onChange={(e) => update({ dropFrame: e.target.checked })}
-                />
-                Drop frame
-              </label>
-            )}
-          </div>
-        </section>
+        <label htmlFor="rate">Frame rate:</label>
+        <div className="row">
+          <Select id="rate" options={RATES} value={config.rate} onChange={setRate} label={(r) => `${r} fps`} />
+          {allowsDropFrame(config.rate) && (
+            <label className="row">
+              <input
+                type="checkbox"
+                checked={config.dropFrame}
+                onChange={(e) => update({ dropFrame: e.target.checked })}
+              />
+              Drop frame
+            </label>
+          )}
+        </div>
 
-        <section className="pair">
-          <div>
-            <label>Sample rate</label>
-            <Segmented options={SAMPLE_RATES} value={config.sampleRate} onChange={(sampleRate) => update({ sampleRate })} />
-          </div>
-          <div>
-            <label>Bit depth</label>
-            <Segmented options={BIT_DEPTHS} value={config.bitDepth} onChange={(bitDepth) => update({ bitDepth })} />
-          </div>
-        </section>
+        <label htmlFor="sample-rate">Sample rate:</label>
+        <Select
+          id="sample-rate"
+          options={SAMPLE_RATES}
+          value={config.sampleRate}
+          onChange={(sampleRate) => update({ sampleRate })}
+          label={(r) => `${r} Hz`}
+        />
 
-        <section>
-          <label>Output level</label>
-          <LevelSlider value={config.levelDb} onChange={(levelDb) => update({ levelDb })} />
-        </section>
+        <label htmlFor="bit-depth">Bit depth:</label>
+        <Select
+          id="bit-depth"
+          options={BIT_DEPTHS}
+          value={config.bitDepth}
+          onChange={(bitDepth) => update({ bitDepth })}
+          label={(b) => `${b}-bit`}
+        />
+
+        <label htmlFor="level">Output level:</label>
+        <LevelSlider value={config.levelDb} onChange={(levelDb) => update({ levelDb })} />
       </fieldset>
 
       {derived && (
         <>
           <WaveformPreview bits={derived.previewBits} levelDb={config.levelDb} />
-          <dl className="derived">
-            <dt>File</dt>
-            <dd className="mono">{derived.filename}</dd>
-            <dt>File starts at</dt>
-            <dd className="mono">{derived.firstTc}</dd>
-            <dt>Ends at</dt>
-            <dd className="mono">{derived.lastTc}</dd>
-            <dt>Length</dt>
+          <dl className="form">
+            <dt>File:</dt>
+            <dd className="numeric">{derived.filename}</dd>
+            <dt>File starts at:</dt>
+            <dd className="numeric">{derived.firstTc}</dd>
+            <dt>Ends at:</dt>
+            <dd className="numeric">{derived.lastTc}</dd>
+            <dt>Length:</dt>
             <dd>
               {formatDuration(derived.totalSamples / config.sampleRate)} · {derived.totalFrames.toLocaleString("en")} frames
             </dd>
-            <dt>Size</dt>
+            <dt>Size:</dt>
             <dd>{formatBytes(derived.fileBytes)}</dd>
           </dl>
         </>
@@ -158,24 +160,23 @@ export default function App() {
       <footer>
         <button
           type="button"
-          className="primary"
-          disabled={derived === null || busy}
-          onClick={() => derived && onGenerate(derived.filename)}
-        >
-          {busy ? "Writing…" : "Generate…"}
-        </button>
-        <button
-          type="button"
           disabled={busy}
           onClick={() => {
             setConfig(DEFAULTS);
             setStatus({ kind: "idle" });
           }}
         >
-          Reset to defaults
+          Reset to Defaults
+        </button>
+        <button
+          type="button"
+          disabled={derived === null || busy}
+          onClick={() => derived && onGenerate(derived.filename)}
+        >
+          {busy ? "Writing…" : "Generate…"}
         </button>
       </footer>
-      {status.kind === "saved" && <p className="message ok">Saved {status.path}</p>}
+      {status.kind === "saved" && <p className="message secondary">Saved {status.path}</p>}
       {status.kind === "failed" && <p className="message error">{status.error}</p>}
     </main>
   );

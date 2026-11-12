@@ -7,18 +7,20 @@ export const amplitude = (db: number) => 10 ** (db / 20);
 
 export function LevelSlider({ value, onChange }: Props) {
   return (
-    <div className="level">
+    <div className="row">
       <input
+        id="level"
         type="range"
         min={-18}
         max={0}
         step={1}
         value={value}
-        aria-label="Output level"
         onChange={(e) => onChange(e.target.valueAsNumber)}
       />
-      <span className="mono">{value} dBFS</span>
-      <span className="muted">Amplitude: {Math.round(100 * amplitude(value))}%</span>
+      <span className="numeric">
+        {value === 0 ? "0" : `−${-value}`} dBFS
+      </span>
+      <span className="secondary">Amplitude: {Math.round(100 * amplitude(value))}%</span>
     </div>
   );
 }

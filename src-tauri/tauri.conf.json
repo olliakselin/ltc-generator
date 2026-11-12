@@ -13,10 +13,10 @@
     "windows": [
       {
         "title": "LTC Generator",
-        "width": 560,
-        "height": 860,
-        "minWidth": 480,
-        "minHeight": 640
+        "width": 500,
+        "height": 600,
+        "minWidth": 460,
+        "minHeight": 560
       }
     ],
     "security": {

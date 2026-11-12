@@ -72,5 +72,5 @@ src/
   api.ts        typed invoke wrappers + Config/Derived types
   settings.ts   defaults, localStorage load/save
   App.tsx
-  components/   TimecodeInput, IntInput, Segmented, LevelSlider, WaveformPreview
+  components/   TimecodeInput, IntInput, Select, LevelSlider, WaveformPreview
 ```

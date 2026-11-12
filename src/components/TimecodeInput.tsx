@@ -20,7 +20,7 @@ export function TimecodeInput({ value, maxFrames, dropFrame, onChange }: Props) 
     />
   );
   return (
-    <div className="timecode">
+    <div className="row timecode">
       {field("hh", 23, "Hours")}
       <span>:</span>
       {field("mm", 59, "Minutes")}
