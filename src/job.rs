@@ -9,8 +9,9 @@ use crate::ltc::frame_bits;
 use crate::timecode::{Counting, Rate, Timecode};
 use crate::wav::{self, Levels};
 
-#[derive(Clone, Debug, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+/// Missing fields take their default, so settings saved by an older version keep loading.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields, default)]
 pub struct Config {
     pub project_name: String,
     pub track_name: String,
@@ -25,8 +26,7 @@ pub struct Config {
     pub level_db: i8,
 }
 
-#[derive(Clone, Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug)]
 pub struct Derived {
     pub filename: String,
     pub first_tc: String,
@@ -35,6 +35,24 @@ pub struct Derived {
     pub total_samples: u64,
     pub file_bytes: u64,
     pub preview_bits: Vec<u8>,
+}
+
+impl Default for Config {
+    fn default() -> Self {
+        Self {
+            project_name: String::new(),
+            track_name: String::new(),
+            track_number: None,
+            rate: Rate::F30,
+            drop_frame: false,
+            start: Timecode { hh: 1, mm: 0, ss: 0, ff: 0 },
+            duration_minutes: 5,
+            preroll_seconds: 0,
+            sample_rate: 48000,
+            bit_depth: 16,
+            level_db: -6,
+        }
+    }
 }
 
 const MAX_NAME_CHARS: usize = 100;

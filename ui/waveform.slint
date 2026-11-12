@@ -1,0 +1,70 @@
+import { Palette } from "std-widgets.slint";
+
+// One LTC frame as a biphase-mark square wave. The path and label positions come from Rust (view::waveform).
+export component Waveform inherits Rectangle {
+    in property <string> commands;
+    in property <int> cells;
+    in property <[length]> guides;
+    in property <bool> has-level-label;
+    in property <string> level-label;
+    in property <length> level-label-y;
+
+    property <length> label-width: 44px;
+    property <length> plot-width: area.width - self.label-width;
+    property <int> dashes: Math.floor(self.plot-width / 6px);
+
+    height: area.height + 2 * 6px;
+    border-width: 1px;
+    border-radius: 6px;
+    border-color: Palette.border;
+    background: Palette.control-background;
+
+    area := Rectangle {
+        x: 8px;
+        y: 6px;
+        width: parent.width - 2 * 8px;
+        height: 120px;
+
+        for y in root.guides: Rectangle {
+            for i in root.dashes: Rectangle {
+                x: root.label-width + i * 6px;
+                y: y - 0.5px;
+                width: 3px;
+                height: 1px;
+                background: Palette.foreground.transparentize(60%);
+            }
+        }
+
+        Text {
+            x: 0;
+            y: root.guides[0] - self.height / 2;
+            text: "0 dB";
+            font-size: 10px;
+            color: Palette.foreground.transparentize(40%);
+        }
+
+        if root.has-level-label: Text {
+            x: 0;
+            y: root.level-label-y - self.height / 2;
+            text: root.level-label;
+            font-size: 10px;
+            color: Palette.foreground.transparentize(40%);
+        }
+
+        Path {
+            x: root.label-width;
+            y: 0;
+            width: root.plot-width;
+            height: parent.height;
+            commands: root.commands;
+            viewbox-x: 0;
+            viewbox-y: 0;
+            viewbox-width: root.cells;
+            viewbox-height: 120;
+            fit: fill;
+            stroke: Palette.foreground;
+            stroke-width: 1.5px;
+            stroke-line-join: miter;
+        }
+    }
+}
