@@ -34,21 +34,26 @@ A disk image is built on GitHub Actions, on request only.
    cargo install cargo-packager --locked
    ```
 
-2. Get the source and build:
+2. Get the source (once):
 
    ```
    git clone https://github.com/olliakselin/ltc-generator.git
    cd ltc-generator
-   cargo packager --release --formats app,dmg
    ```
 
-3. Install the app:
+3. Build. Repeat this step for every later version, after `git pull`:
+
+   ```
+   ./build-macos.sh
+   ```
+
+   It runs the tests, packages a release build and prints the path of the app, `target/release/LTC Generator.app`. It stops with a message if a tool is missing or a test fails.
+
+4. Install the app:
 
    ```
    cp -R "target/release/LTC Generator.app" /Applications/
    ```
-
-   The disk image is written next to it in `target/release/`.
 
 A copy built on the same Mac opens normally, without the `xattr` step.
 
@@ -56,7 +61,8 @@ A copy built on the same Mac opens normally, without the `xattr` step.
 
 ```
 cargo run                                    # run
-cargo packager --release --formats app,dmg   # bundle (unsigned, macOS)
+./build-macos.sh                             # test, then bundle the .app (unsigned, macOS)
+cargo packager --release --formats app,dmg   # bundle the .app and a disk image
 ```
 
 Windows x64 builds natively on Windows: `cargo packager --release --formats nsis` (the `.exe` icon is embedded by `build.rs`).
@@ -98,4 +104,5 @@ ui/
   waveform.slint  one LTC frame, drawn from view::waveform
   platform.slint  per-OS values set at startup
 build.rs        compiles the UI (Cupertino style on macOS, Fluent elsewhere); Windows exe icon
+build-macos.sh  local macOS build: cargo test, then the .app
 ```
