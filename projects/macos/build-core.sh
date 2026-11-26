@@ -5,7 +5,7 @@
 set -eu
 
 export PATH="$HOME/.cargo/bin:$PATH"
-command -v cargo >/dev/null || { echo "error: cargo is not installed. See README.md, \"From source\", step 1."; exit 1; }
+command -v cargo >/dev/null || { echo "error: cargo is not installed. Install Rust from https://rustup.rs."; exit 1; }
 
 repo="$(cd "$(dirname "$0")/../.." && pwd)"
 out="$TARGET_TEMP_DIR/Rust"

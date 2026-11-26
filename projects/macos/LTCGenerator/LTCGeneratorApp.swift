@@ -55,7 +55,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         #if DEBUG
-        Snapshot.saveIfRequested()
+        Snapshot.saveIfRequested(model)
         #endif
     }
 

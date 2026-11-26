@@ -33,7 +33,11 @@ struct ReadView: View {
                             ErrorRow(message: error.message)
                         }
                     } header: {
+                        // As the filename on the Generate tab: one line, shrunk to fit, then cut in the middle.
                         Text(entry.url.lastPathComponent)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                            .truncationMode(.middle)
                             .help(entry.url.path(percentEncoded: false))
                     }
                 }
