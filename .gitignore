@@ -1,1 +1,4 @@
 target
+xcuserdata/
+.DS_Store
+projects/macos/build/

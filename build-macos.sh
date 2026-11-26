@@ -1,6 +1,6 @@
 #!/bin/sh
-# Builds "LTC Generator.app" on this Mac: runs the tests, then packages a release build.
-# The tools it needs are listed in README.md ("From source", step 1).
+# Builds "LTC Generator.app" on this Mac: runs the Rust and Swift tests, then a Release build.
+# The app ends up in projects/macos/build/Build/Products/Release. The tools it needs are listed in README.md.
 set -eu
 
 fail() {
@@ -10,12 +10,19 @@ fail() {
 
 [ "$(uname -s)" = Darwin ] || fail "This script builds the macOS app and must be run on macOS."
 command -v cargo >/dev/null || fail "cargo is not installed. See README.md, \"From source\", step 1."
-command -v cargo-packager >/dev/null || fail "cargo-packager is not installed. Run: cargo install cargo-packager --locked"
+xcodebuild -version >/dev/null 2>&1 ||
+    fail "Xcode is not installed or not selected. Install it from the App Store, then run: sudo xcode-select -s /Applications/Xcode.app"
 
 cd "$(dirname "$0")"
-cargo test
-cargo packager --release --formats app
+project=projects/macos/LTCGenerator.xcodeproj
+derived=projects/macos/build
 
-app="$PWD/target/release/LTC Generator.app"
-[ -d "$app" ] || fail "The packager finished but $app does not exist."
+cargo test
+xcodebuild -quiet -project "$project" -scheme LTCGenerator -derivedDataPath "$derived" \
+    -destination platform=macOS,arch=arm64 test
+xcodebuild -quiet -project "$project" -scheme LTCGenerator -derivedDataPath "$derived" \
+    -destination generic/platform=macOS -configuration Release build
+
+app="$PWD/$derived/Build/Products/Release/LTC Generator.app"
+[ -d "$app" ] || fail "Xcode finished but $app does not exist."
 echo "Built $app"

@@ -2,24 +2,11 @@
 name = "ltc-generator"
 version = "0.1.0"
 edition = "2021"
-description = "SMPTE 12M linear timecode WAV generator"
+description = "SMPTE 12M linear timecode WAV generator: the core of the macOS app"
+
+# A library only: timecode, LTC, WAV, generation, reading, and the C interface (`ffi`) that the macOS app in
+# projects/macos links as a static library (built by projects/macos/build-core.sh).
 
 [dependencies]
-# The winit hook delivers files dropped on the window. It is unstable API, so the minor version is pinned.
-slint = { version = "~1.18", features = ["unstable-winit-030"] }
-rfd = "0.18"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-dirs = "7"
-
-[build-dependencies]
-slint-build = "~1.18"
-
-[target.'cfg(windows)'.build-dependencies]
-winresource = "0.1"
-
-[package.metadata.packager]
-product-name = "LTC Generator"
-identifier = "net.ltcgenerator.desktop"
-before-packaging-command = "cargo build --release"
-icons = ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"]

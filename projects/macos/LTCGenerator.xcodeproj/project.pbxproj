@@ -1,0 +1,410 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXContainerItemProxy section */
+		4C5400000000000000000012 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 4C5400000000000000000009 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 4C5400000000000000000007;
+			remoteInfo = LTCGenerator;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		4C5400000000000000000001 /* LTC Generator.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "LTC Generator.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		4C5400000000000000000002 /* LTCGeneratorTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = LTCGeneratorTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		4C540000000000000000001C /* build-core.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; path = "build-core.sh"; sourceTree = "<group>"; };
+		4C540000000000000000001E /* ltc_core.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ltc_core.h; sourceTree = "<group>"; };
+		4C5400000000000000000020 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		4C540000000000000000001F /* module.modulemap */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.module-map"; path = module.modulemap; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		4C5400000000000000000003 /* LTCGenerator */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = LTCGenerator;
+			sourceTree = "<group>";
+		};
+		4C5400000000000000000004 /* LTCGeneratorTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = LTCGeneratorTests;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		4C540000000000000000000B /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		4C540000000000000000000F /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		4C5400000000000000000005 = {
+			isa = PBXGroup;
+			children = (
+				4C5400000000000000000003 /* LTCGenerator */,
+				4C5400000000000000000004 /* LTCGeneratorTests */,
+				4C540000000000000000001D /* LTCCore */,
+				4C540000000000000000001C /* build-core.sh */,
+				4C5400000000000000000020 /* Info.plist */,
+				4C5400000000000000000006 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		4C5400000000000000000006 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				4C5400000000000000000001 /* LTC Generator.app */,
+				4C5400000000000000000002 /* LTCGeneratorTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		4C540000000000000000001D /* LTCCore */ = {
+			isa = PBXGroup;
+			children = (
+				4C540000000000000000001E /* ltc_core.h */,
+				4C540000000000000000001F /* module.modulemap */,
+			);
+			path = LTCCore;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		4C5400000000000000000007 /* LTCGenerator */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 4C5400000000000000000016 /* Build configuration list for PBXNativeTarget "LTCGenerator" */;
+			buildPhases = (
+				4C540000000000000000000D /* Build Rust core */,
+				4C540000000000000000000A /* Sources */,
+				4C540000000000000000000B /* Frameworks */,
+				4C540000000000000000000C /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				4C5400000000000000000003 /* LTCGenerator */,
+			);
+			name = LTCGenerator;
+			packageProductDependencies = (
+			);
+			productName = LTCGenerator;
+			productReference = 4C5400000000000000000001 /* LTC Generator.app */;
+			productType = "com.apple.product-type.application";
+		};
+		4C5400000000000000000008 /* LTCGeneratorTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 4C5400000000000000000019 /* Build configuration list for PBXNativeTarget "LTCGeneratorTests" */;
+			buildPhases = (
+				4C540000000000000000000E /* Sources */,
+				4C540000000000000000000F /* Frameworks */,
+				4C5400000000000000000010 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				4C5400000000000000000011 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				4C5400000000000000000004 /* LTCGeneratorTests */,
+			);
+			name = LTCGeneratorTests;
+			packageProductDependencies = (
+			);
+			productName = LTCGeneratorTests;
+			productReference = 4C5400000000000000000002 /* LTCGeneratorTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		4C5400000000000000000009 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2700;
+				LastUpgradeCheck = 2700;
+				TargetAttributes = {
+					4C5400000000000000000007 = {
+						CreatedOnToolsVersion = 27.0;
+					};
+					4C5400000000000000000008 = {
+						CreatedOnToolsVersion = 27.0;
+						TestTargetID = 4C5400000000000000000007;
+					};
+				};
+			};
+			buildConfigurationList = 4C5400000000000000000013 /* Build configuration list for PBXProject "LTCGenerator" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 4C5400000000000000000005;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 4C5400000000000000000006 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				4C5400000000000000000007 /* LTCGenerator */,
+				4C5400000000000000000008 /* LTCGeneratorTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		4C540000000000000000000C /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		4C5400000000000000000010 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		4C540000000000000000000D /* Build Rust core */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Build Rust core";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "exec \"$PROJECT_DIR/build-core.sh\"\n";
+		};
+/* End PBXShellScriptBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		4C540000000000000000000A /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		4C540000000000000000000E /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		4C5400000000000000000011 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 4C5400000000000000000007 /* LTCGenerator */;
+			targetProxy = 4C5400000000000000000012 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		4C5400000000000000000014 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ARCHS = arm64;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				COPY_PHASE_STRIP = NO;
+				DEAD_CODE_STRIPPING = YES;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_INCLUDE_PATHS = "$(PROJECT_DIR)/LTCCore";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		4C5400000000000000000015 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ARCHS = arm64;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				COPY_PHASE_STRIP = NO;
+				DEAD_CODE_STRIPPING = YES;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_INCLUDE_PATHS = "$(PROJECT_DIR)/LTCCore";
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
+		4C5400000000000000000017 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_HARDENED_RUNTIME = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "LTC Generator";
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.video";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				LIBRARY_SEARCH_PATHS = "$(TARGET_TEMP_DIR)/Rust";
+				MARKETING_VERSION = 0.1.0;
+				OTHER_LDFLAGS = (
+					"-lltc_generator",
+					"-liconv",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = net.ltcgenerator.desktop;
+				PRODUCT_MODULE_NAME = LTCGenerator;
+				PRODUCT_NAME = "LTC Generator";
+			};
+			name = Debug;
+		};
+		4C5400000000000000000018 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_HARDENED_RUNTIME = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "LTC Generator";
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.video";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				LIBRARY_SEARCH_PATHS = "$(TARGET_TEMP_DIR)/Rust";
+				MARKETING_VERSION = 0.1.0;
+				OTHER_LDFLAGS = (
+					"-lltc_generator",
+					"-liconv",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = net.ltcgenerator.desktop;
+				PRODUCT_MODULE_NAME = LTCGenerator;
+				PRODUCT_NAME = "LTC Generator";
+			};
+			name = Release;
+		};
+		4C540000000000000000001A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = net.ltcgenerator.desktop.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/LTC Generator.app/Contents/MacOS/LTC Generator";
+			};
+			name = Debug;
+		};
+		4C540000000000000000001B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = net.ltcgenerator.desktop.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/LTC Generator.app/Contents/MacOS/LTC Generator";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		4C5400000000000000000013 /* Build configuration list for PBXProject "LTCGenerator" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				4C5400000000000000000014 /* Debug */,
+				4C5400000000000000000015 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		4C5400000000000000000016 /* Build configuration list for PBXNativeTarget "LTCGenerator" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				4C5400000000000000000017 /* Debug */,
+				4C5400000000000000000018 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		4C5400000000000000000019 /* Build configuration list for PBXNativeTarget "LTCGeneratorTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				4C540000000000000000001A /* Debug */,
+				4C540000000000000000001B /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 4C5400000000000000000009 /* Project object */;
+}

@@ -13,14 +13,18 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
 
-      - run: cargo install cargo-packager --locked
+      # Rust and Swift tests, then the Release .app.
+      - run: ./build-macos.sh
 
-      - run: cargo test
-
-      - run: cargo packager --release --formats dmg
+      # A disk image with the app and a link to Applications. Artifacts strip the executable bit from a bare .app.
+      - run: |
+          mkdir dmg
+          cp -R "projects/macos/build/Build/Products/Release/LTC Generator.app" dmg/
+          ln -s /Applications dmg/Applications
+          hdiutil create -volname "LTC Generator" -srcfolder dmg -format UDZO "LTC Generator.dmg"
 
       - uses: actions/upload-artifact@v4
         with:
           name: LTC-Generator-macos-arm64
-          path: target/release/*.dmg
+          path: LTC Generator.dmg
           if-no-files-found: error

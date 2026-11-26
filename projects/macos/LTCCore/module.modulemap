@@ -1,0 +1,5 @@
+// The Rust core for Swift: `import LTCCore`. The app target links libltc_generator.a, built by build-core.sh.
+module LTCCore {
+    header "ltc_core.h"
+    export *
+}

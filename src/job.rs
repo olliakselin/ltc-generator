@@ -9,7 +9,7 @@ use crate::ltc::frame_bits;
 use crate::timecode::{Counting, Rate, Timecode};
 use crate::wav::{self, Levels};
 
-/// Missing fields take their default, so settings saved by an older version keep loading.
+/// What the app sends as JSON. Missing fields take their default; unknown fields are an error.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields, default)]
 pub struct Config {
