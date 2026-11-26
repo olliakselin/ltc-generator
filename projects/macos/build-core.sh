@@ -20,7 +20,7 @@ for arch in $ARCHS; do
     esac
     # Always optimized: the encoder is slow without it, and the core builds in seconds.
     cargo rustc --manifest-path "$repo/Cargo.toml" --lib --release --crate-type staticlib --target "$target"
-    set -- "$@" "$repo/target/$target/release/libltc_generator.a"
+    set -- "$@" "${CARGO_TARGET_DIR:-$repo/target}/$target/release/libltc_generator.a"
 done
 
 lipo -create "$@" -output "$out/libltc_generator.a"

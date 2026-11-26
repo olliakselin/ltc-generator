@@ -53,12 +53,6 @@ final class AppModel {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let model = AppModel()
 
-    func applicationDidFinishLaunching(_ notification: Notification) {
-        #if DEBUG
-        Snapshot.saveIfRequested(model)
-        #endif
-    }
-
     /// One window: closing it quits the app.
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 
