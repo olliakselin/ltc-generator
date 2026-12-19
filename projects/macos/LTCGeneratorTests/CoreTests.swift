@@ -76,3 +76,70 @@ struct CoreTests {
         #expect(error.message.contains("missing.wav"))
     }
 }
+
+/// The limits the Swift side keeps for stepping and typing (`NumberField`, `Rate`, `Config`) are the core's.
+struct LimitsMatchTheCoreTests {
+    private let fields: [NumberField] = [
+        .trackNumber, .hours, .minutes, .seconds, .frames, .lengthHours, .lengthMinutes, .lengthSeconds, .preroll,
+    ]
+
+    private func isValid(_ config: Config) -> Bool {
+        if case .success = Core.describe(config) { true } else { false }
+    }
+
+    @Test func numberFieldRangesAreTheCores() {
+        for rate in Rate.allCases {
+            for field in fields {
+                var base = Core.defaultConfig()
+                base.setRate(rate)
+                // A length of one frame stays valid whichever length field is set to zero.
+                base.length = Timecode(hh: 0, mm: 0, ss: 0, ff: 1)
+                // 24 hours only fits the 4 GiB WAV limit at 8-bit and 44.1 kHz.
+                base.bitDepth = 8
+                base.sampleRate = 44100
+                let range = field.range(in: base)
+                for (value, valid) in [(range.lowerBound, true), (range.upperBound, true), (range.lowerBound - 1, false), (range.upperBound + 1, false)] {
+                    var config = base
+                    // 24 hours is the longest length, and only as exactly 24:00:00:00.
+                    if field == .lengthHours && value >= 24 { config.length.ff = 0 }
+                    field.set(value, in: &config)
+                    #expect(isValid(config) == valid, "\(rate) \(field) = \(value)")
+                }
+            }
+        }
+    }
+
+    @Test func dropFrameIsAllowedWhereTheRateSaysSo() {
+        for rate in Rate.allCases {
+            var config = Core.defaultConfig()
+            config.rate = rate
+            config.dropFrame = true
+            #expect(isValid(config) == rate.allowsDropFrame, "\(rate)")
+        }
+    }
+
+    @Test func audioOptionsAreTheCores() {
+        for sampleRate in Config.sampleRates {
+            var config = Core.defaultConfig()
+            config.sampleRate = sampleRate
+            #expect(isValid(config), "\(sampleRate) Hz")
+        }
+        for bitDepth in Config.bitDepths {
+            var config = Core.defaultConfig()
+            config.bitDepth = bitDepth
+            #expect(isValid(config), "\(bitDepth)-bit")
+        }
+        for (level, valid) in [(Config.levelRange.lowerBound, true), (Config.levelRange.upperBound, true),
+                               (Config.levelRange.lowerBound - 1, false), (Config.levelRange.upperBound + 1, false)] {
+            var config = Core.defaultConfig()
+            config.levelDb = level
+            #expect(isValid(config) == valid, "\(level) dB")
+        }
+        var config = Core.defaultConfig()
+        config.sampleRate = 96000
+        #expect(!isValid(config))
+        config = Core.defaultConfig()
+        config.bitDepth = 32
+        #expect(!isValid(config))
+    }
+}

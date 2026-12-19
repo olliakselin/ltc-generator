@@ -95,7 +95,7 @@ enum NumberField: Hashable, Sendable {
         }
     }
 
-    private func set(_ value: Int, in config: inout Config) {
+    func set(_ value: Int, in config: inout Config) {
         switch self {
         case .trackNumber: config.trackNumber = value
         case .hours: config.start.hh = value

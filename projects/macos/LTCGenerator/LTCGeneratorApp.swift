@@ -56,6 +56,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// One window: closing it quits the app.
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 
+    /// A quit (⌘Q, or closing the window) during a write waits for the file to be finished.
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard model.generate.isWriting else { return .terminateNow }
+        model.generate.quitWhenDone = true
+        return .terminateLater
+    }
+
     /// Files opened with the app in Finder, or dropped on its Dock icon.
     func application(_ application: NSApplication, open urls: [URL]) {
         model.open(urls)

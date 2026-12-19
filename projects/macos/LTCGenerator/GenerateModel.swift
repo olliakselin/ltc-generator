@@ -16,6 +16,8 @@ final class GenerateModel {
     private(set) var summary: Result<Summary, CoreError>
     private(set) var notice: Notice?
     private(set) var isWriting = false
+    /// Set by the app delegate when the user quits during a write; the write's end then completes the quit.
+    var quitWhenDone = false
 
     /// Starts from the core's defaults. Nothing is remembered between launches (owner's choice).
     init() {
@@ -61,6 +63,8 @@ final class GenerateModel {
             notice = nil
             let result = await Task.detached { Core.writeFile(config, to: url) }.value
             isWriting = false
+            // A quit asked for during the write waits until now.
+            if quitWhenDone { NSApp.reply(toApplicationShouldTerminate: true) }
             switch result {
             case .success: notice = .saved(url)
             case .failure(let error): notice = .failed(error.message)

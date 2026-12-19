@@ -240,14 +240,24 @@ pub fn describe(config: &Config) -> Result<Derived, String> {
     })
 }
 
+/// Writes the file next to `path` under a temporary name and renames it into place, so a failed or interrupted
+/// write never touches an existing file at `path`.
 pub fn write_file(config: &Config, path: &Path) -> Result<(), String> {
     let job = Job::new(config)?;
+    let mut part = path.as_os_str().to_owned();
+    part.push(".part");
+    let part = std::path::PathBuf::from(part);
     let write = || -> io::Result<()> {
-        let mut w = BufWriter::with_capacity(1 << 20, File::create(path)?);
+        let mut w = BufWriter::with_capacity(1 << 20, File::create(&part)?);
         job.write(&mut w)?;
-        w.flush()
+        w.flush()?;
+        drop(w);
+        std::fs::rename(&part, path)
     };
-    write().map_err(|e| format!("{}: {e}", path.display()))
+    write().map_err(|e| {
+        let _ = std::fs::remove_file(&part);
+        format!("{}: {e}", path.display())
+    })
 }
 
 /// The file `write_file` would write.
@@ -284,6 +294,42 @@ mod tests {
 
     fn u16_at(b: &[u8], at: usize) -> u16 {
         u16::from_le_bytes(b[at..at + 2].try_into().unwrap())
+    }
+
+    fn temp_dir(name: &str) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!("ltc-generator-job-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn write_file_replaces_and_leaves_no_part_file() {
+        let dir = temp_dir("replace");
+        let path = dir.join("a.wav");
+        std::fs::write(&path, b"old").unwrap();
+        write_file(&config(), &path).unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), render(&config()));
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn failed_write_keeps_the_existing_file() {
+        let dir = temp_dir("fail");
+        let path = dir.join("a.wav");
+        std::fs::write(&path, b"old").unwrap();
+        // The temporary name is taken by a folder, so the write cannot start.
+        std::fs::create_dir(dir.join("a.wav.part")).unwrap();
+        assert!(write_file(&config(), &path).is_err());
+        assert_eq!(std::fs::read(&path).unwrap(), b"old");
+
+        // The target is a folder, so the rename fails after the write: the temporary file is removed.
+        let target = dir.join("folder.wav");
+        std::fs::create_dir(&target).unwrap();
+        assert!(write_file(&config(), &target).is_err());
+        assert!(!dir.join("folder.wav.part").exists());
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]
