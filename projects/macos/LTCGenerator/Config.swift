@@ -39,7 +39,8 @@ struct Config: Codable, Equatable, Sendable {
     var rate: Rate
     var dropFrame: Bool
     var start: Timecode
-    var durationMinutes: Int
+    /// The length as a timecode measure. The Generate tab edits hours, minutes and seconds; the command line also frames.
+    var length: Timecode
     var prerollSeconds: Int
     var sampleRate: Int
     var bitDepth: Int
@@ -60,15 +61,15 @@ struct Config: Codable, Equatable, Sendable {
 /// ones as the field's largest value has; ↑/↓ step within the field's range. Typed values are not clamped: the core
 /// rejects them with a message.
 enum NumberField: Hashable, Sendable {
-    case trackNumber, hours, minutes, seconds, frames, duration, preroll
+    case trackNumber, hours, minutes, seconds, frames, lengthHours, lengthMinutes, lengthSeconds, preroll
 
     func range(in config: Config) -> ClosedRange<Int> {
         switch self {
         case .trackNumber: 0...999
         case .hours: 0...23
-        case .minutes, .seconds: 0...59
+        case .minutes, .seconds, .lengthMinutes, .lengthSeconds: 0...59
         case .frames: 0...(config.rate.nominal - 1)
-        case .duration: 1...1440
+        case .lengthHours: 0...24
         case .preroll: 0...600
         }
     }
@@ -87,7 +88,9 @@ enum NumberField: Hashable, Sendable {
         case .minutes: config.start.mm
         case .seconds: config.start.ss
         case .frames: config.start.ff
-        case .duration: config.durationMinutes
+        case .lengthHours: config.length.hh
+        case .lengthMinutes: config.length.mm
+        case .lengthSeconds: config.length.ss
         case .preroll: config.prerollSeconds
         }
     }
@@ -99,7 +102,9 @@ enum NumberField: Hashable, Sendable {
         case .minutes: config.start.mm = value
         case .seconds: config.start.ss = value
         case .frames: config.start.ff = value
-        case .duration: config.durationMinutes = value
+        case .lengthHours: config.length.hh = value
+        case .lengthMinutes: config.length.mm = value
+        case .lengthSeconds: config.length.ss = value
         case .preroll: config.prerollSeconds = value
         }
     }

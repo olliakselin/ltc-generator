@@ -146,7 +146,7 @@ mod tests {
     const HEADER_BYTES: usize = 44;
 
     fn config() -> Config {
-        Config { duration_minutes: 1, ..Config::default() }
+        Config { length: Timecode::minutes(1), ..Config::default() }
     }
 
     /// The samples of a generated file, as bytes.

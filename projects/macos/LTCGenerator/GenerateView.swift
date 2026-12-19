@@ -40,9 +40,13 @@ struct GenerateView: View {
                     .font(.body.monospacedDigit())
                 }
                 LabeledContent("Duration") {
-                    HStack {
-                        DigitField(field: .duration, model: model, width: 56)
+                    HStack(spacing: 4) {
+                        DigitField(field: .lengthHours, model: model, width: 34)
+                        Text("h").foregroundStyle(.secondary)
+                        DigitField(field: .lengthMinutes, model: model, width: 34)
                         Text("min").foregroundStyle(.secondary)
+                        DigitField(field: .lengthSeconds, model: model, width: 34)
+                        Text("s").foregroundStyle(.secondary)
                     }
                 }
                 LabeledContent("Pre-roll") {

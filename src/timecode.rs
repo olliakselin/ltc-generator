@@ -48,6 +48,72 @@ pub struct Timecode {
 }
 
 impl Timecode {
+    /// A length of whole minutes. Hours saturate at 255, which no length accepts.
+    pub fn minutes(minutes: u32) -> Self {
+        Self { hh: u8::try_from(minutes / 60).unwrap_or(u8::MAX), mm: (minutes % 60) as u8, ss: 0, ff: 0 }
+    }
+
+    /// `HH:MM:SS:FF`, with `:` or `;` between any of the fields. Whether the numbers exist is for the core to say.
+    pub fn parse(text: &str) -> Result<Self, String> {
+        let bad = || format!("expected HH:MM:SS:FF, got {text:?}");
+        let parts: Vec<u8> = text.split([':', ';']).map(|part| part.parse().map_err(|_| bad())).collect::<Result<_, _>>()?;
+        match parts[..] {
+            [hh, mm, ss, ff] => Ok(Self { hh, mm, ss, ff }),
+            _ => Err(bad()),
+        }
+    }
+
+    /// A length typed as text, in any of three forms:
+    /// - a plain number is minutes: `5`, `90`;
+    /// - hours, minutes, seconds and frames with letters, each at most once and in that order: `1h2m30s`, `30s`, `1m25s`, `90m`,
+    ///   `3m30s12f`. Hours, minutes and seconds carry over (`90s` is `00:01:30`); frames do not, since their limit is the rate's;
+    /// - a timecode measure, `HH:MM:SS:FF`, taken as it is.
+    ///
+    /// Whether the length is allowed is for the core to say.
+    pub fn parse_length(text: &str) -> Result<Self, String> {
+        let bad = || format!("expected minutes, a length like 1h2m30s, or HH:MM:SS:FF, got {text:?}");
+        let text = text.trim();
+        if text.contains([':', ';']) {
+            return Self::parse(text);
+        }
+        if let Ok(minutes) = text.parse::<u32>() {
+            return Self::from_seconds(u64::from(minutes) * 60, 0).ok_or_else(bad);
+        }
+        let (mut seconds, mut frames, mut last, mut digits) = (0u64, 0u8, 0, String::new());
+        for c in text.chars() {
+            if c.is_ascii_digit() {
+                digits.push(c);
+                continue;
+            }
+            let (rank, unit) = match c.to_ascii_lowercase() {
+                'h' => (1, 3600),
+                'm' => (2, 60),
+                's' => (3, 1),
+                'f' => (4, 0),
+                _ => return Err(bad()),
+            };
+            let n: u64 = digits.parse().map_err(|_| bad())?;
+            digits.clear();
+            if rank <= last {
+                return Err(bad());
+            }
+            last = rank;
+            if unit == 0 {
+                frames = u8::try_from(n).map_err(|_| bad())?;
+            } else {
+                seconds = n.checked_mul(unit).and_then(|n| n.checked_add(seconds)).ok_or_else(bad)?;
+            }
+        }
+        if last == 0 || !digits.is_empty() {
+            return Err(bad());
+        }
+        Self::from_seconds(seconds, frames).ok_or_else(bad)
+    }
+
+    fn from_seconds(seconds: u64, ff: u8) -> Option<Self> {
+        Some(Self { hh: u8::try_from(seconds / 3600).ok()?, mm: (seconds % 3600 / 60) as u8, ss: (seconds % 60) as u8, ff })
+    }
+
     pub fn display(self, drop_frame: bool) -> String {
         let sep = if drop_frame { ';' } else { ':' };
         format!("{:02}:{:02}:{:02}{}{:02}", self.hh, self.mm, self.ss, sep, self.ff)
@@ -143,6 +209,31 @@ impl Counting {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn parse_lengths() {
+        let tc = |hh, mm, ss, ff| Timecode { hh, mm, ss, ff };
+        for (text, expected) in [
+            ("5", tc(0, 5, 0, 0)),
+            ("90", tc(1, 30, 0, 0)),
+            ("1440", tc(24, 0, 0, 0)),
+            ("30s", tc(0, 0, 30, 0)),
+            ("1m25s", tc(0, 1, 25, 0)),
+            ("1h2m30s", tc(1, 2, 30, 0)),
+            ("90m", tc(1, 30, 0, 0)),
+            ("90s", tc(0, 1, 30, 0)),
+            ("3m30s12f", tc(0, 3, 30, 12)),
+            ("12f", tc(0, 0, 0, 12)),
+            (" 2H3M ", tc(2, 3, 0, 0)),
+            ("00:03:30:12", tc(0, 3, 30, 12)),
+            ("00;03;30;12", tc(0, 3, 30, 12)),
+        ] {
+            assert_eq!(Timecode::parse_length(text), Ok(expected), "{text}");
+        }
+        for text in ["", "m", "1x", "1h2", "30s1m", "1m1m", "1h 2m", "-5", "1.5m", "1:00", "300h", "99999999999s", "256f"] {
+            assert!(Timecode::parse_length(text).is_err(), "{text:?}");
+        }
+    }
+
     use super::*;
 
     fn tc(hh: u8, mm: u8, ss: u8, ff: u8) -> Timecode {

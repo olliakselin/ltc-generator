@@ -62,11 +62,12 @@ struct Settings {
     #[arg(long)]
     drop_frame: bool,
     /// Timecode of the start, not counting the pre-roll (default 01:00:00:00)
-    #[arg(long, value_parser = parse_timecode, value_name = "HH:MM:SS:FF")]
+    #[arg(long, value_parser = Timecode::parse, value_name = "HH:MM:SS:FF")]
     start: Option<Timecode>,
-    /// Length in minutes of timecode, 1–1440 (default 5)
-    #[arg(long, value_name = "N")]
-    minutes: Option<u32>,
+    /// Length, up to 24 hours: minutes (`5`), hours, minutes, seconds and frames (`1h2m30s`, `30s`, `1m25s`, `3m30s12f`),
+    /// or a timecode measure (`00:03:30:12`) (default 5 minutes)
+    #[arg(long, value_parser = Timecode::parse_length, value_name = "LENGTH")]
+    length: Option<Timecode>,
     /// Pre-roll in whole seconds, 0–600 (default 0)
     #[arg(long, value_name = "SECONDS")]
     preroll: Option<u32>,
@@ -101,8 +102,8 @@ impl Settings {
         if let Some(start) = self.start {
             c.start = start;
         }
-        if let Some(v) = self.minutes {
-            c.duration_minutes = v;
+        if let Some(v) = self.length {
+            c.length = v;
         }
         if let Some(v) = self.preroll {
             c.preroll_seconds = v;
@@ -124,19 +125,6 @@ impl Settings {
         }
         c.track_number = self.track_number;
         c
-    }
-}
-
-/// `HH:MM:SS:FF`, with `;` or `:` between any of the fields. Whether the numbers exist is the core's to say.
-fn parse_timecode(text: &str) -> Result<Timecode, String> {
-    let bad = || format!("expected HH:MM:SS:FF, got {text:?}");
-    let parts: Vec<u8> = text
-        .split([':', ';'])
-        .map(|part| part.parse().map_err(|_| bad()))
-        .collect::<Result<_, _>>()?;
-    match parts[..] {
-        [hh, mm, ss, ff] => Ok(Timecode { hh, mm, ss, ff }),
-        _ => Err(bad()),
     }
 }
 

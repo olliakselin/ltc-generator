@@ -19,7 +19,8 @@ pub struct Config {
     pub rate: Rate,
     pub drop_frame: bool,
     pub start: Timecode,
-    pub duration_minutes: u32,
+    /// The length as a timecode measure (hours, minutes, seconds, frames) at the rate's nominal fps, up to 24:00:00:00.
+    pub length: Timecode,
     pub preroll_seconds: u32,
     pub sample_rate: u32,
     pub bit_depth: u8,
@@ -46,7 +47,7 @@ impl Default for Config {
             rate: Rate::F30,
             drop_frame: false,
             start: Timecode { hh: 1, mm: 0, ss: 0, ff: 0 },
-            duration_minutes: 5,
+            length: Timecode::minutes(5),
             preroll_seconds: 0,
             sample_rate: 48000,
             bit_depth: 16,
@@ -69,11 +70,42 @@ fn validate_name(label: &str, name: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// The length in frames of timecode time (no drop-frame correction: a minute is 60 × nominal frames).
+fn length_frames(config: &Config, nominal: u32) -> Result<u32, String> {
+    let l = config.length;
+    if l.mm > 59 {
+        return Err("Length minutes must be 0–59".into());
+    }
+    if l.ss > 59 {
+        return Err("Length seconds must be 0–59".into());
+    }
+    if u32::from(l.ff) >= nominal {
+        return Err(format!("Length frames must be 0–{}", nominal - 1));
+    }
+    let frames = ((u32::from(l.hh) * 60 + u32::from(l.mm)) * 60 + u32::from(l.ss)) * nominal + u32::from(l.ff);
+    if !(1..=24 * 3600 * nominal).contains(&frames) {
+        return Err("Length must be from one frame to 24 hours".into());
+    }
+    Ok(frames)
+}
+
+/// The length for the filename: only the parts that are not zero, such as `5m`, `1h30m` or `3m30s12f`.
+fn length_text(frames: u32, nominal: u32) -> String {
+    let seconds = frames / nominal;
+    [(seconds / 3600, 'h'), (seconds % 3600 / 60, 'm'), (seconds % 60, 's'), (frames % nominal, 'f')]
+        .iter()
+        .filter(|(n, _)| *n > 0)
+        .map(|(n, unit)| format!("{n}{unit}"))
+        .collect()
+}
+
 /// A validated job.
 struct Job<'a> {
     config: &'a Config,
     counting: Counting,
     first_frame: u32,
+    /// Frames of the length, without the pre-roll.
+    length_frames: u32,
     total_frames: u32,
     timing: Timing,
     total_samples: u64,
@@ -89,9 +121,8 @@ impl<'a> Job<'a> {
         }
         let counting = Counting::new(config.rate, config.drop_frame)?;
         counting.validate(config.start)?;
-        if !(1..=1440).contains(&config.duration_minutes) {
-            return Err("Duration must be 1–1440 minutes".into());
-        }
+        let nominal = config.rate.nominal();
+        let length_frames = length_frames(config, nominal)?;
         if config.preroll_seconds > 600 {
             return Err("Pre-roll must be 0–600 seconds".into());
         }
@@ -105,9 +136,8 @@ impl<'a> Job<'a> {
             return Err("Level must be −18…0 dBFS".into());
         }
 
-        let nominal = config.rate.nominal();
         let preroll_frames = config.preroll_seconds * nominal;
-        let total_frames = preroll_frames + config.duration_minutes * 60 * nominal;
+        let total_frames = preroll_frames + length_frames;
         let timing = Timing::new(config.sample_rate, config.rate);
         let total_samples = timing.total_samples(u64::from(total_frames));
         let file_bytes = wav::file_bytes(total_samples, config.bit_depth);
@@ -122,6 +152,7 @@ impl<'a> Job<'a> {
             config,
             counting,
             first_frame: counting.rewind(counting.frame_number(config.start), preroll_frames),
+            length_frames,
             total_frames,
             timing,
             total_samples,
@@ -151,6 +182,10 @@ impl<'a> Job<'a> {
             (true, false) => "_NDF",
             (true, true) => "_DF",
         };
+        let sample_rate = match c.sample_rate {
+            44100 => "44.1k".to_string(),
+            other => format!("{}k", other / 1000),
+        };
         let preroll = if c.preroll_seconds > 0 {
             format!("_PR{}s", c.preroll_seconds)
         } else {
@@ -163,8 +198,17 @@ impl<'a> Job<'a> {
             .map(|part| format!("{part}_"))
             .collect();
         format!(
-            "{prefix}LTC_{:02}{:02}{:02}{:02}_{}mins_{}{}_FPS_{}x{}{}.wav",
-            c.start.hh, c.start.mm, c.start.ss, c.start.ff, c.duration_minutes, rate, drop, c.sample_rate, c.bit_depth, preroll
+            "{prefix}LTC_{:02}{:02}{:02}{:02}_{}_{}{}_FPS_{}_{}bit{}.wav",
+            c.start.hh,
+            c.start.mm,
+            c.start.ss,
+            c.start.ff,
+            length_text(self.length_frames, c.rate.nominal()),
+            rate,
+            drop,
+            sample_rate,
+            c.bit_depth,
+            preroll
         )
     }
 
@@ -226,7 +270,7 @@ mod tests {
             rate: Rate::F30,
             drop_frame: false,
             start: Timecode { hh: 1, mm: 0, ss: 0, ff: 0 },
-            duration_minutes: 1,
+            length: Timecode::minutes(1),
             preroll_seconds: 0,
             sample_rate: 48000,
             bit_depth: 16,
@@ -310,31 +354,63 @@ mod tests {
     fn filenames() {
         let tc = |hh, mm, ss, ff| Timecode { hh, mm, ss, ff };
         let name = |c: Config| describe(&c).unwrap().filename;
-        assert_eq!(name(config()), "LTC_01000000_1mins_30_NDF_FPS_48000x16.wav");
+        assert_eq!(name(config()), "LTC_01000000_1m_30_NDF_FPS_48k_16bit.wav");
         assert_eq!(
             name(Config { start: tc(1, 0, 59, 20), rate: Rate::F29_97, drop_frame: true, ..config() }),
-            "LTC_01005920_1mins_29_97_DF_FPS_48000x16.wav"
+            "LTC_01005920_1m_29_97_DF_FPS_48k_16bit.wav"
         );
         assert_eq!(
             name(Config { start: tc(0, 0, 59, 28), drop_frame: true, sample_rate: 44100, bit_depth: 24, ..config() }),
-            "LTC_00005928_1mins_30_DF_FPS_44100x24.wav"
+            "LTC_00005928_1m_30_DF_FPS_44.1k_24bit.wav"
         );
         assert_eq!(
             name(Config { start: tc(23, 59, 59, 24), rate: Rate::F25, bit_depth: 8, ..config() }),
-            "LTC_23595924_1mins_25_FPS_48000x8.wav"
+            "LTC_23595924_1m_25_FPS_48k_8bit.wav"
         );
         assert_eq!(
-            name(Config { start: tc(10, 0, 0, 0), rate: Rate::F24, duration_minutes: 2, sample_rate: 44100, bit_depth: 8, ..config() }),
-            "LTC_10000000_2mins_24_FPS_44100x8.wav"
+            name(Config { start: tc(10, 0, 0, 0), rate: Rate::F24, length: Timecode::minutes(2), sample_rate: 44100, bit_depth: 8, ..config() }),
+            "LTC_10000000_2m_24_FPS_44.1k_8bit.wav"
         );
         assert_eq!(
-            name(Config { duration_minutes: 5, preroll_seconds: 2, ..config() }),
-            "LTC_01000000_5mins_30_NDF_FPS_48000x16_PR2s.wav"
+            name(Config { length: Timecode::minutes(5), preroll_seconds: 2, ..config() }),
+            "LTC_01000000_5m_30_NDF_FPS_48k_16bit_PR2s.wav"
         );
         assert_eq!(
             name(Config { start: tc(0, 0, 0, 23), rate: Rate::F23_976, ..config() }),
-            "LTC_00000023_1mins_23_976_FPS_48000x16.wav"
+            "LTC_00000023_1m_23_976_FPS_48k_16bit.wav"
         );
+    }
+
+    #[test]
+    fn exact_length() {
+        let tc = |hh, mm, ss, ff| Timecode { hh, mm, ss, ff };
+        let describe = |c: Config| describe(&c);
+
+        let d = describe(Config { length: tc(0, 3, 30, 0), ..config() }).unwrap();
+        assert_eq!(d.filename, "LTC_01000000_3m30s_30_NDF_FPS_48k_16bit.wav");
+        assert_eq!((d.total_frames, d.last_tc.as_str()), (6300, "01:03:29:29"));
+
+        let name = |length| describe(Config { length, ..config() }).unwrap().filename;
+        assert_eq!(name(tc(1, 30, 0, 0)), "LTC_01000000_1h30m_30_NDF_FPS_48k_16bit.wav");
+        assert_eq!(name(tc(0, 3, 30, 12)), "LTC_01000000_3m30s12f_30_NDF_FPS_48k_16bit.wav");
+        assert_eq!(name(tc(0, 0, 0, 12)), "LTC_01000000_12f_30_NDF_FPS_48k_16bit.wav");
+
+        // Frames count at the rate's nominal frames per second; pre-roll comes on top.
+        let d = describe(Config { rate: Rate::F25, length: tc(0, 0, 10, 24), preroll_seconds: 2, ..config() }).unwrap();
+        assert_eq!((d.total_frames, d.first_tc.as_str(), d.last_tc.as_str()), (324, "00:59:58:00", "01:00:10:23"));
+
+        let day = Config { length: tc(24, 0, 0, 0), bit_depth: 8, sample_rate: 44100, ..config() };
+        assert_eq!(describe(day).unwrap().filename, "LTC_01000000_24h_30_NDF_FPS_44.1k_8bit.wav");
+
+        for (length, message) in [
+            (tc(0, 60, 0, 0), "Length minutes must be 0–59"),
+            (tc(0, 0, 60, 0), "Length seconds must be 0–59"),
+            (tc(0, 0, 0, 30), "Length frames must be 0–29"),
+            (tc(0, 0, 0, 0), "Length must be from one frame to 24 hours"),
+            (tc(24, 0, 0, 1), "Length must be from one frame to 24 hours"),
+        ] {
+            assert_eq!(describe(Config { length, ..config() }).unwrap_err(), message);
+        }
     }
 
     #[test]
@@ -344,12 +420,12 @@ mod tests {
                 project_name: project.into(),
                 track_number: number,
                 track_name: track.into(),
-                duration_minutes: 5,
+                length: Timecode::minutes(5),
                 ..config()
             };
             describe(&c).map(|d| d.filename)
         };
-        let base = "LTC_01000000_5mins_30_NDF_FPS_48000x16.wav";
+        let base = "LTC_01000000_5m_30_NDF_FPS_48k_16bit.wav";
         assert_eq!(name("", None, "").unwrap(), base);
         assert_eq!(name("Jysk Awards", Some(3), "Opening").unwrap(), format!("Jysk Awards_03_Opening_{base}"));
         assert_eq!(name("Show", None, "").unwrap(), format!("Show_{base}"));
@@ -389,14 +465,14 @@ mod tests {
 
     #[test]
     fn limits_and_validation() {
-        let big = Config { duration_minutes: 1440, bit_depth: 24, ..config() };
+        let big = Config { length: Timecode::minutes(1440), bit_depth: 24, ..config() };
         assert!(describe(&big).unwrap_err().contains("4 GiB"));
-        let ok = Config { duration_minutes: 1440, bit_depth: 8, sample_rate: 44100, ..config() };
+        let ok = Config { length: Timecode::minutes(1440), bit_depth: 8, sample_rate: 44100, ..config() };
         assert!(describe(&ok).is_ok());
 
         let bad = |c: Config| assert!(describe(&c).is_err());
-        bad(Config { duration_minutes: 0, ..config() });
-        bad(Config { duration_minutes: 1441, ..config() });
+        bad(Config { length: Timecode::minutes(0), ..config() });
+        bad(Config { length: Timecode::minutes(1441), ..config() });
         bad(Config { preroll_seconds: 601, ..config() });
         bad(Config { sample_rate: 96000, ..config() });
         bad(Config { bit_depth: 32, ..config() });
@@ -422,7 +498,7 @@ fn acceptance_files() {
         rate: Rate::F25,
         drop_frame: false,
         start: Timecode { hh: 1, mm: 0, ss: 0, ff: 0 },
-        duration_minutes: 1,
+        length: Timecode::minutes(1),
         preroll_seconds: 2,
         sample_rate: 48000,
         bit_depth: 16,

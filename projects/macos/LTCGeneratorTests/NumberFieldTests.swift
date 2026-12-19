@@ -22,9 +22,11 @@ struct NumberFieldTests {
         // No clamping: the core reports the error.
         NumberField.seconds.edit("75", in: &config)
         #expect(config.start.ss == 75)
-        NumberField.duration.edit("12345", in: &config)
-        #expect(config.durationMinutes == 2345)
-        #expect(NumberField.duration.text(in: config) == "2345")
+        NumberField.lengthMinutes.edit("123", in: &config)
+        #expect(config.length.mm == 23)
+        #expect(NumberField.lengthMinutes.text(in: config) == "23")
+        NumberField.lengthSeconds.edit("", in: &config)
+        #expect(config.length.ss == 0)
     }
 
     @Test mutating func trackNumberIsOptional() {
@@ -42,9 +44,12 @@ struct NumberFieldTests {
         config.start.hh = 23
         NumberField.hours.step(1, in: &config)
         #expect(config.start.hh == 23)
-        config.durationMinutes = 1
-        NumberField.duration.step(-1, in: &config)
-        #expect(config.durationMinutes == 1)
+        config.length.hh = 24
+        NumberField.lengthHours.step(1, in: &config)
+        #expect(config.length.hh == 24)
+        config.length.ss = 0
+        NumberField.lengthSeconds.step(-1, in: &config)
+        #expect(config.length.ss == 0)
         config.setRate(.fps25)
         config.start.ff = 23
         NumberField.frames.step(1, in: &config)

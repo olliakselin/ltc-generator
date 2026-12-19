@@ -161,18 +161,18 @@ mod tests {
     #[test]
     fn describe_valid_and_invalid() {
         let config = json!({"rate": "29.97", "dropFrame": true, "start": {"hh": 1, "mm": 1, "ss": 0, "ff": 2},
-                            "durationMinutes": 1, "prerollSeconds": 2});
+                            "length": {"hh": 0, "mm": 1, "ss": 0, "ff": 0}, "prerollSeconds": 2});
         let value = take(unsafe { ltc_describe(c(&config.to_string()).as_ptr()) });
         let ok = &value["ok"];
-        assert_eq!(ok["filename"], "LTC_01010002_1mins_29_97_DF_FPS_48000x16_PR2s.wav");
+        assert_eq!(ok["filename"], "LTC_01010002_1m_29_97_DF_FPS_48k_16bit_PR2s.wav");
         assert_eq!(ok["firstTc"], "01:00:58;00");
         assert_eq!(ok["lastTc"], "01:02:00;03");
         assert_eq!(ok["length"], "1 min 2 s · 1,860 frames");
         assert_eq!(ok["size"], "5.7 MiB");
         assert_eq!(ok["halfCells"].as_array().unwrap().len(), 160);
 
-        let value = take(unsafe { ltc_describe(c(r#"{"durationMinutes": 0}"#).as_ptr()) });
-        assert_eq!(value, json!({"error": "Duration must be 1–1440 minutes"}));
+        let value = take(unsafe { ltc_describe(c(r#"{"length": {"hh": 0, "mm": 0, "ss": 0, "ff": 0}}"#).as_ptr()) });
+        assert_eq!(value, json!({"error": "Length must be from one frame to 24 hours"}));
 
         let value = take(unsafe { ltc_describe(c(r#"{"colour": 1}"#).as_ptr()) });
         assert!(value["error"].as_str().unwrap().starts_with("The app passed invalid input: unknown field `colour`"));
@@ -183,7 +183,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("ltc-generator-ffi-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("one.wav");
-        let config = json!({"rate": "25", "durationMinutes": 1, "bitDepth": 24});
+        let config = json!({"rate": "25", "length": {"hh": 0, "mm": 1, "ss": 0, "ff": 0}, "bitDepth": 24});
         let path_c = c(path.to_str().unwrap());
         let written = take(unsafe { ltc_write_file(c(&config.to_string()).as_ptr(), path_c.as_ptr()) });
         assert_eq!(written, json!({"ok": null}));
