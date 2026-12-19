@@ -8,13 +8,15 @@ Requires a Mac with Apple silicon and macOS 15 or later.
 
 ## Install
 
-There is no download; build it from source. You need Xcode (not just the Command Line Tools) and Rust from [rustup.rs](https://rustup.rs).
+Download the `.dmg` from [Releases](../../releases/latest) and drag the app to Applications. Builds aren't notarized, so on first launch open the app once, then click **Open Anyway** in System Settings › Privacy & Security.
+
+To build from source you need Xcode (not just the Command Line Tools) and Rust from [rustup.rs](https://rustup.rs):
 
 ```bash
 ./build-macos.sh
 ```
 
-This runs the tests and leaves `LTC Generator.app` in `projects/macos/build/Build/Products/Release/`. Copy it to Applications. The app is ad-hoc signed, not notarized; a build made on your own Mac opens normally.
+This runs the tests and leaves `LTC Generator.app` in `projects/macos/build/Build/Products/Release/`.
 
 ## App
 
