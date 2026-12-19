@@ -43,17 +43,17 @@ unsafe fn json_arg<T: DeserializeOwned>(json: *const c_char) -> Result<T, String
 /// What the Generate tab shows for a valid config.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct Summary {
-    filename: String,
-    first_tc: String,
-    last_tc: String,
-    length: String,
-    size: String,
+pub struct Summary {
+    pub filename: String,
+    pub first_tc: String,
+    pub last_tc: String,
+    pub length: String,
+    pub size: String,
     /// The first frame as biphase-mark half-cells, for the waveform.
-    half_cells: Vec<bool>,
+    pub half_cells: Vec<bool>,
 }
 
-fn summary(config: &Config) -> Result<Summary, String> {
+pub fn summary(config: &Config) -> Result<Summary, String> {
     let d = job::describe(config)?;
     Ok(Summary {
         length: present::length_text(d.total_samples, config.sample_rate, d.total_frames),
@@ -68,16 +68,16 @@ fn summary(config: &Config) -> Result<Summary, String> {
 /// What the Read tab shows for a good file, with the labels' values formatted as in `summary`.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct ReadSummary {
-    frame_rate: String,
-    first_tc: String,
-    last_tc: String,
-    length: String,
-    format: String,
-    level: String,
+pub struct ReadSummary {
+    pub frame_rate: String,
+    pub first_tc: String,
+    pub last_tc: String,
+    pub length: String,
+    pub format: String,
+    pub level: String,
 }
 
-fn read_summary(path: &Path) -> Result<ReadSummary, String> {
+pub fn read_summary(path: &Path) -> Result<ReadSummary, String> {
     let r = read::read_file(path)?;
     Ok(ReadSummary {
         frame_rate: present::rate_text(r.rate, r.drop_frame),

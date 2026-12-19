@@ -4,9 +4,11 @@ version = "0.1.0"
 edition = "2021"
 description = "SMPTE 12M linear timecode WAV generator: the core of the macOS app"
 
-# A library only: timecode, LTC, WAV, generation, reading, and the C interface (`ffi`) that the macOS app in
-# projects/macos links as a static library (built by projects/macos/build-core.sh).
+# A library (timecode, LTC, WAV, generation, reading, and the C interface `ffi` that the macOS app in
+# projects/macos links as a static library, built by projects/macos/build-core.sh) and the `ltc` command-line tool
+# (src/bin/ltc.rs), a second front end on the same library.
 
 [dependencies]
+clap = { version = "4", features = ["derive"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

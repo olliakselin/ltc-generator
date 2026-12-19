@@ -18,3 +18,29 @@ LTC Generator writes SMPTE 12M linear timecode (LTC) as a mono WAV file, ready t
 **Read.** Drop LTC WAV files on the window, or open them, to check them. The timecode is read from the audio, not the filename: frame rate, first and last timecode, length, format and peak level. The check is strict and names the first problem it finds, such as a jump in the timecode or a file that is not LTC at all.
 
 A native SwiftUI app for macOS 15 or later on Apple Silicon. The timecode, encoding and reading are done by a Rust core.
+
+## Command line
+
+The same core is also available as `ltc` for scripts and batch work.
+
+- `ltc generate` writes the file and prints its path. `-o, --output PATH` is a directory or a file name (default `.`); an existing file is only overwritten with `--force`.
+- `ltc describe` shows the name, timecodes, length and size without writing. `--json` prints JSON.
+- `ltc read FILE…` checks files like the Read tab and exits with status 1 if any is not good. `--json` prints JSON.
+
+Settings for `generate` and `describe`; anything left out takes the default:
+
+| Flag | Values | Default |
+|---|---|---|
+| `--rate` | 23.976, 24, 25, 29.97, 30 | 30 |
+| `--drop-frame` | switch; only at 29.97 and 30 | off |
+| `--start HH:MM:SS:FF` | start timecode, not counting pre-roll (`;` also accepted) | 01:00:00:00 |
+| `--minutes N` | 1–1440 | 5 |
+| `--preroll SECONDS` | 0–600 | 0 |
+| `--sample-rate HZ` | 44100, 48000 | 48000 |
+| `--bit-depth BITS` | 8, 16, 24 | 16 |
+| `--level DB` | −18 to 0 dBFS | −6 |
+| `--project NAME` | up to 100 characters, none of `/ \ : * ? " < > \|` | empty |
+| `--track-name NAME` | same rules | empty |
+| `--track-number N` | 0–999 | none |
+
+`ltc --help` lists them too.
