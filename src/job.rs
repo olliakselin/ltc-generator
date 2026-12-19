@@ -56,6 +56,9 @@ impl Default for Config {
     }
 }
 
+/// Samples in the prefilled runs the writer copies from.
+const RUN_SAMPLES: usize = 32;
+
 const MAX_NAME_CHARS: usize = 100;
 const FORBIDDEN_NAME_CHARS: &str = "/\\:*?\"<>|";
 
@@ -216,10 +219,17 @@ impl<'a> Job<'a> {
         let c = self.config;
         let levels = Levels::new(c.bit_depth, c.level_db);
         wav::write_header(w, c.sample_rate, c.bit_depth, self.total_samples)?;
+        // A run of equal samples is written in one call: a run is a half bit cell, 13 samples at most.
+        let width = usize::from(c.bit_depth / 8);
+        let run = |high: bool| levels.bytes(high).repeat(RUN_SAMPLES);
+        let (high_run, low_run) = (run(true), run(false));
         encode(self.timing, (0..self.total_frames).map(|i| self.bits(i)), |high, count| {
-            let sample = levels.bytes(high);
-            for _ in 0..count {
-                w.write_all(sample)?;
+            let samples = if high { &high_run } else { &low_run };
+            let mut left = count as usize;
+            while left > 0 {
+                let n = left.min(RUN_SAMPLES);
+                w.write_all(&samples[..n * width])?;
+                left -= n;
             }
             Ok::<(), io::Error>(())
         })?;

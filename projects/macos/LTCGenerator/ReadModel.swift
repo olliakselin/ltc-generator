@@ -16,19 +16,27 @@ final class ReadModel {
     /// Goes up with every Open… or drop, so that results for files no longer listed are discarded.
     private var batch = 0
 
+    /// The reads of the current list. A new list cancels them: reads not yet started are skipped, one already
+    /// running finishes (the core cannot be interrupted) and its result is discarded.
+    private var reads: [Task<Result<ReadSummary, CoreError>?, Never>] = []
+
     /// Lists `urls` in order, replacing the previous files, and reads each one in the background.
     func read(_ urls: [URL]) {
         batch += 1
         let batch = batch
+        reads.forEach { $0.cancel() }
         entries = urls.enumerated().map { Entry(id: "\(batch)-\($0.offset)", url: $0.element, result: nil) }
-        for (index, url) in urls.enumerated() {
+        reads = urls.map { url in
+            Task.detached {
+                guard !Task.isCancelled else { return nil }
+                let scoped = url.startAccessingSecurityScopedResource()
+                defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+                return Core.readFile(url)
+            }
+        }
+        for (index, read) in reads.enumerated() {
             Task {
-                let result = await Task.detached {
-                    let scoped = url.startAccessingSecurityScopedResource()
-                    defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-                    return Core.readFile(url)
-                }.value
-                guard self.batch == batch else { return }
+                guard let result = await read.value, self.batch == batch else { return }
                 entries[index].result = result
             }
         }
