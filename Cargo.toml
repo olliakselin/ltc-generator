@@ -2,6 +2,7 @@
 name = "ltc-generator"
 version = "0.2.0"
 edition = "2021"
+license = "MIT"
 description = "SMPTE 12M linear timecode WAV generator: the core of the macOS app"
 
 # A library (timecode, LTC, WAV, generation, reading, and the C interface `ffi` that the macOS app in

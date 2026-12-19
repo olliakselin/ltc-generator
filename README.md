@@ -76,3 +76,7 @@ cargo test           # the Rust core and the command line
 ```
 
 The timecode, encoding and reading logic is in the Rust crate at the root (`src/`). The SwiftUI app in `projects/macos` links it as a static library and holds no LTC logic.
+
+## License
+
+[MIT](LICENSE)
